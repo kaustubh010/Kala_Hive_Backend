@@ -26,6 +26,10 @@ type Config struct {
 	FrontendOAuthCallbackURL string
 	FrontendOrigin           string
 	OAuthHandoffTTL          time.Duration
+	LocalUploadDir           string
+	PublicBaseURL            string
+	MaxUploadBytes           int64
+	UploadDriver             string
 }
 
 func Load() (*Config, error) {
@@ -49,6 +53,10 @@ func Load() (*Config, error) {
 		FrontendOAuthCallbackURL: getEnv("FRONTEND_OAUTH_CALLBACK_URL", ""),
 		FrontendOrigin:           getEnv("FRONTEND_ORIGIN", ""),
 		OAuthHandoffTTL:          getDuration("OAUTH_HANDOFF_TTL", 5*time.Minute),
+		MaxUploadBytes:           int64(getInt("MAX_UPLOAD_MB", 10)) * 1024 * 1024,
+		LocalUploadDir:           getEnv("LOCAL_UPLOAD_DIR", "./uploads"),
+		PublicBaseURL:            getEnv("PUBLIC_BASE_URL", "http://localhost:8080"),
+		UploadDriver:             getEnv("UPLOAD_DRIVER", "local"),
 	}
 
 	return config, nil
@@ -92,6 +100,18 @@ func getDuration(key string, fallback time.Duration) time.Duration {
 		}
 	}
 	value, err := time.ParseDuration(raw)
+	if err != nil {
+		return fallback
+	}
+	return value
+}
+
+func getInt(key string, fallback int) int {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
 	if err != nil {
 		return fallback
 	}

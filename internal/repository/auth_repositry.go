@@ -183,8 +183,6 @@ func CreateRefreshToken(pool *pgxpool.Pool, subjectID uuid.UUID, tokenID, tokenH
 	return err
 }
 
-// CreateOAuthHandoff stores an OAuth result briefly, keyed by a hash of a
-// random one-time code. The raw code is only sent to the frontend.
 func CreateOAuthHandoff(pool *pgxpool.Pool, codeHash string, payload any, expiresAt time.Time) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -199,9 +197,6 @@ func CreateOAuthHandoff(pool *pgxpool.Pool, codeHash string, payload any, expire
 	return err
 }
 
-// ConsumeOAuthHandoff atomically returns a valid handoff once and deletes it.
-// A deleted row cannot be exchanged a second time and does not leave token data
-// stored after the frontend has received it.
 func ConsumeOAuthHandoff(pool *pgxpool.Pool, codeHash string) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

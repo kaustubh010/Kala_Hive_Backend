@@ -1,6 +1,10 @@
 package services
 
 import (
+	"context"
+	"encoding/json"
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/auth"
@@ -17,9 +21,23 @@ type AuthResult struct {
 	Tokens auth.TokenPair `json:"tokens"`
 }
 
-func giveUniqueUserName(pool *pgxpool.Pool, email string) (string, error) {
+type AuthService struct {
+	pool       *pgxpool.Pool
+	cfg        *config.Config
+	jwtManager *auth.JWTManager
+}
+
+func NewAuthService(pool *pgxpool.Pool, cfg *config.Config, jwtManager *auth.JWTManager) *AuthService {
+	return &AuthService{
+		pool:       pool,
+		cfg:        cfg,
+		jwtManager: jwtManager,
+	}
+}
+
+func (s *AuthService) giveUniqueUserName(email string) (string, error) {
 	username := utils.GenerateUserName(email)
-	exists, err := repository.DoesUserNameExists(pool, username)
+	exists, err := repository.DoesUserNameExists(s.pool, username)
 	if err != nil {
 		return "", response.BadRequest("failed to validate username availability")
 	}
@@ -29,40 +47,37 @@ func giveUniqueUserName(pool *pgxpool.Pool, email string) (string, error) {
 	maxAttempts := 3
 	for i := 0; i < maxAttempts; i++ {
 		username = utils.GenerateUserName(email)
-		exists, err := repository.DoesUserNameExists(pool, username)
+		exists, err := repository.DoesUserNameExists(s.pool, username)
 		if err != nil {
 			return "", response.BadRequest("failed to validate username availability")
 		}
 		if !exists {
 			return username, nil
 		}
-		if i == maxAttempts-1 {
-			username = utils.GenerateUserName(email)
-		}
 	}
 	return "", response.BadRequest("failed to generate a unique username")
 }
 
-func issueTokens(pool *pgxpool.Pool, cfg config.Config, jwt *auth.JWTManager, subjectID uuid.UUID, role, ip, userAgent string) (auth.TokenPair, error) {
-	tokens, refreshID, err := jwt.GeneratePair(subjectID.String(), role)
+func (s *AuthService) issueTokens(subjectID uuid.UUID, role, ip, userAgent string) (auth.TokenPair, error) {
+	tokens, refreshID, err := s.jwtManager.GeneratePair(subjectID.String(), role)
 	if err != nil {
 		return auth.TokenPair{}, err
 	}
-	hash := auth.HMACSHA256(cfg.JWTSecret, tokens.RefreshToken)
-	if err := repository.CreateRefreshToken(pool, subjectID, refreshID, hash, ip, userAgent, tokens.RefreshTokenExpiresAt); err != nil {
+	hash := auth.HMACSHA256(s.cfg.JWTSecret, tokens.RefreshToken)
+	if err := repository.CreateRefreshToken(s.pool, subjectID, refreshID, hash, ip, userAgent, tokens.RefreshTokenExpiresAt); err != nil {
 		return auth.TokenPair{}, err
 	}
 	return tokens, nil
 }
 
-func RegisterUserWithPassword(pool *pgxpool.Pool, cfg config.Config, name string, email string, password string, jwtManager *auth.JWTManager, ip, userAgent string) (*AuthResult, error) {
+func (s *AuthService) RegisterUserWithPassword(ctx context.Context, name, email, password, ip, userAgent string) (*AuthResult, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, response.BadRequest("failed to generate a hashed password")
 	}
 
 	hashedPasswordStr := string(hashedPassword)
-	username, err := giveUniqueUserName(pool, email)
+	username, err := s.giveUniqueUserName(email)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
@@ -74,13 +89,12 @@ func RegisterUserWithPassword(pool *pgxpool.Pool, cfg config.Config, name string
 		HashedPassword: &hashedPasswordStr,
 	}
 
-	createdUser, err := repository.CreateUser(pool, user)
-
+	createdUser, err := repository.CreateUser(s.pool, user)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
 
-	tokens, err := issueTokens(pool, cfg, jwtManager, createdUser.ID, string(createdUser.Role), ip, userAgent)
+	tokens, err := s.issueTokens(createdUser.ID, string(createdUser.Role), ip, userAgent)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
@@ -91,9 +105,8 @@ func RegisterUserWithPassword(pool *pgxpool.Pool, cfg config.Config, name string
 	}, nil
 }
 
-func LoginUserWithPassword(pool *pgxpool.Pool, cfg config.Config, email string, password string, jwtManager *auth.JWTManager, ip, userAgent string) (*AuthResult, error) {
-
-	user, err := repository.GetUserByEmail(pool, email)
+func (s *AuthService) LoginUserWithPassword(ctx context.Context, email, password, ip, userAgent string) (*AuthResult, error) {
+	user, err := repository.GetUserByEmail(s.pool, email)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
@@ -106,12 +119,11 @@ func LoginUserWithPassword(pool *pgxpool.Pool, cfg config.Config, email string, 
 		[]byte(*user.HashedPassword),
 		[]byte(password),
 	)
-
 	if err != nil {
 		return nil, response.BadRequest("Invalid credentials")
 	}
 
-	tokens, err := issueTokens(pool, cfg, jwtManager, user.ID, string(user.Role), ip, userAgent)
+	tokens, err := s.issueTokens(user.ID, string(user.Role), ip, userAgent)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
@@ -122,19 +134,17 @@ func LoginUserWithPassword(pool *pgxpool.Pool, cfg config.Config, email string, 
 	}, nil
 }
 
-func RegisterWithGoogle(pool *pgxpool.Pool, cfg config.Config, googleId, name string, email string, picture string, jwtManager *auth.JWTManager, ip, userAgent string) (*AuthResult, error) {
-
-	existingUser, err := repository.GetUserByEmail(pool, email)
+func (s *AuthService) RegisterWithGoogle(ctx context.Context, googleID, name, email, picture, ip, userAgent string) (*AuthResult, error) {
+	existingUser, err := repository.GetUserByEmail(s.pool, email)
 	if err == nil && existingUser != nil {
-		// User exists! Link Google ID if it isn't linked yet, then log them in
 		if existingUser.GoogleId == nil {
-			existingUser.GoogleId = &googleId
-			if err := repository.UpdateUserGoogleId(pool, existingUser.ID, googleId); err != nil {
+			existingUser.GoogleId = &googleID
+			if err := repository.UpdateUserGoogleId(s.pool, existingUser.ID, googleID); err != nil {
 				return nil, response.BadRequest("failed to link Google account")
 			}
 		}
 
-		tokens, err := issueTokens(pool, cfg, jwtManager, existingUser.ID, string(existingUser.Role), ip, userAgent)
+		tokens, err := s.issueTokens(existingUser.ID, string(existingUser.Role), ip, userAgent)
 		if err != nil {
 			return nil, response.BadRequest(err.Error())
 		}
@@ -145,8 +155,7 @@ func RegisterWithGoogle(pool *pgxpool.Pool, cfg config.Config, googleId, name st
 		}, nil
 	}
 
-	// 8. If User does not exist, auto-register them using your safe username loop
-	username, err := giveUniqueUserName(pool, email)
+	username, err := s.giveUniqueUserName(email)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
@@ -155,17 +164,16 @@ func RegisterWithGoogle(pool *pgxpool.Pool, cfg config.Config, googleId, name st
 		Name:      name,
 		Email:     email,
 		UserName:  username,
-		GoogleId:  &googleId,
+		GoogleId:  &googleID,
 		AvatarUrl: &picture,
 	}
 
-	createdUser, err := repository.CreateUser(pool, newUser)
-
+	createdUser, err := repository.CreateUser(s.pool, newUser)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
 
-	tokens, err := issueTokens(pool, cfg, jwtManager, createdUser.ID, string(createdUser.Role), ip, userAgent)
+	tokens, err := s.issueTokens(createdUser.ID, string(createdUser.Role), ip, userAgent)
 	if err != nil {
 		return nil, response.BadRequest(err.Error())
 	}
@@ -174,4 +182,22 @@ func RegisterWithGoogle(pool *pgxpool.Pool, cfg config.Config, googleId, name st
 		User:   createdUser,
 		Tokens: tokens,
 	}, nil
+}
+
+func (s *AuthService) CreateOAuthHandoff(ctx context.Context, res *AuthResult, handoffCode string) error {
+	codeHash := auth.HMACSHA256(s.cfg.JWTSecret, handoffCode)
+	return repository.CreateOAuthHandoff(s.pool, codeHash, res, time.Now().Add(s.cfg.OAuthHandoffTTL))
+}
+
+func (s *AuthService) ConsumeOAuthHandoff(ctx context.Context, code string) (*AuthResult, error) {
+	codeHash := auth.HMACSHA256(s.cfg.JWTSecret, code)
+	payload, err := repository.ConsumeOAuthHandoff(s.pool, codeHash)
+	if err != nil {
+		return nil, response.BadRequest("invalid, expired, or already-used OAuth code")
+	}
+	var result AuthResult
+	if err := json.Unmarshal(payload, &result); err != nil {
+		return nil, response.BadRequest("failed to read OAuth result")
+	}
+	return &result, nil
 }

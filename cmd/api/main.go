@@ -2,61 +2,64 @@ package main
 
 import (
 	"log"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/auth"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/config"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/database"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/handlers"
+	"github.com/kaustubh010/Kala_Hive_Backend/internal/repository"
+	"github.com/kaustubh010/Kala_Hive_Backend/internal/routes"
+	"github.com/kaustubh010/Kala_Hive_Backend/internal/services"
+	"github.com/kaustubh010/Kala_Hive_Backend/internal/storage"
 )
 
 func main() {
 	cfg, err := config.Load()
-
 	if err != nil {
 		log.Fatal("Failed to load config:", err)
 	}
 
 	pool, err := database.Connect(cfg.DatabaseURL)
-
 	if err != nil {
 		log.Fatal("Failed to connect to the database:", err)
 	}
-
 	defer pool.Close()
 
-	router := gin.Default()
-	router.SetTrustedProxies(nil)
-	router.Use(func(ctx *gin.Context) {
-		origin := ctx.GetHeader("Origin")
-		if cfg.FrontendOrigin != "" && origin == cfg.FrontendOrigin {
-			ctx.Header("Access-Control-Allow-Origin", origin)
-			ctx.Header("Vary", "Origin")
-			ctx.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			ctx.Header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		}
-		if ctx.Request.Method == http.MethodOptions {
-			ctx.Status(http.StatusNoContent)
-			ctx.Abort()
-			return
-		}
-		ctx.Next()
-	})
-	router.GET("/", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, gin.H{
-			"message":  "Api is running",
-			"status":   "success",
-			"database": "connected",
-		})
-	})
+	// Authentication Manager & OAuth configuration
 	jwtManager := auth.NewJWTManager(cfg.JWTSecret, cfg.JWTIssuer, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
 	oauthConfig := config.GetGoogleOAuthConfig(cfg.ClientID, cfg.ClientSecret, cfg.RedirectURL)
-	router.GET("/auth/login/google", handlers.GoogleLoginHandler(oauthConfig, cfg))
-	router.GET("/auth/callback/google", handlers.GoogleCallbackHandler(pool, oauthConfig, cfg, jwtManager))
-	router.POST("/auth/google/exchange", handlers.GoogleOAuthExchangeHandler(pool, cfg))
-	router.POST("/auth/register", handlers.RegisterWithPasswordHandler(pool, jwtManager, cfg))
-	router.POST("/auth/login", handlers.LoginWithPasswordHandler(pool, jwtManager, cfg))
 
-	router.Run(":" + cfg.Port)
+	// Storage & Repositories
+	store := storage.NewLocalStore(
+		cfg.LocalUploadDir,
+		cfg.PublicBaseURL,
+		cfg.MaxUploadBytes,
+	)
+	fileRepo := repository.NewFileRepository(pool)
+
+	// Services
+	authService := services.NewAuthService(pool, cfg, jwtManager)
+	artistService := services.NewArtistService(pool)
+	fileService := services.NewFileService(store, fileRepo)
+
+	// Handlers
+	authHandler := handlers.NewAuthHandler(authService, oauthConfig, cfg)
+	artistHandler := handlers.NewArtistHandler(artistService)
+	fileHandler := handlers.NewFileHandler(fileService)
+
+	// Setup Router and Route Groups
+	router := gin.Default()
+	routes.Setup(router, routes.RouterDependencies{
+		Config:        cfg,
+		JWTManager:    jwtManager,
+		AuthHandler:   authHandler,
+		ArtistHandler: artistHandler,
+		FileHandler:   fileHandler,
+	})
+
+	log.Printf("Server running on port %s", cfg.Port)
+	if err := router.Run(":" + cfg.Port); err != nil {
+		log.Fatal("Server failed to start:", err)
+	}
 }

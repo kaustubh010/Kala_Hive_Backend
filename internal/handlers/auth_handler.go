@@ -1,18 +1,13 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/kaustubh010/Kala_Hive_Backend/internal/auth"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/config"
-	"github.com/kaustubh010/Kala_Hive_Backend/internal/repository"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/response"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/services"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/utils"
@@ -46,7 +41,21 @@ type OAuthCodeExchangeRequest struct {
 	Code string `json:"code" binding:"required"`
 }
 
-func RegisterWithPasswordHandler(pool *pgxpool.Pool, jwtManager *auth.JWTManager, cfg *config.Config) gin.HandlerFunc {
+type AuthHandler struct {
+	authService *services.AuthService
+	oauthConfig *oauth2.Config
+	cfg         *config.Config
+}
+
+func NewAuthHandler(authService *services.AuthService, oauthConfig *oauth2.Config, cfg *config.Config) *AuthHandler {
+	return &AuthHandler{
+		authService: authService,
+		oauthConfig: oauthConfig,
+		cfg:         cfg,
+	}
+}
+
+func (h *AuthHandler) RegisterWithPassword() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var registerRequest PasswordRegisterRequest
 
@@ -61,11 +70,11 @@ func RegisterWithPasswordHandler(pool *pgxpool.Pool, jwtManager *auth.JWTManager
 		}
 		ip := ctx.ClientIP()
 		userAgent := ctx.GetHeader("User-Agent")
-		res, err := services.RegisterUserWithPassword(pool, *cfg, registerRequest.Name, registerRequest.Email, registerRequest.Password, jwtManager, ip, userAgent)
+		res, err := h.authService.RegisterUserWithPassword(ctx.Request.Context(), registerRequest.Name, registerRequest.Email, registerRequest.Password, ip, userAgent)
 
 		if err != nil {
 			if strings.Contains(err.Error(), "duplicate") || strings.Contains(err.Error(), "unique") {
-				response.Error(ctx, response.BadRequest("Email already resgistered"))
+				response.Error(ctx, response.BadRequest("Email already registered"))
 				return
 			}
 			response.Error(ctx, err)
@@ -76,7 +85,7 @@ func RegisterWithPasswordHandler(pool *pgxpool.Pool, jwtManager *auth.JWTManager
 	}
 }
 
-func LoginWithPasswordHandler(pool *pgxpool.Pool, jwtManager *auth.JWTManager, cfg *config.Config) gin.HandlerFunc {
+func (h *AuthHandler) LoginWithPassword() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var loginRequest PasswordLoginRequest
 
@@ -92,7 +101,7 @@ func LoginWithPasswordHandler(pool *pgxpool.Pool, jwtManager *auth.JWTManager, c
 
 		ip := ctx.ClientIP()
 		userAgent := ctx.GetHeader("User-Agent")
-		res, err := services.LoginUserWithPassword(pool, *cfg, loginRequest.Email, loginRequest.Password, jwtManager, ip, userAgent)
+		res, err := h.authService.LoginUserWithPassword(ctx.Request.Context(), loginRequest.Email, loginRequest.Password, ip, userAgent)
 
 		if err != nil {
 			response.Error(ctx, err)
@@ -103,61 +112,37 @@ func LoginWithPasswordHandler(pool *pgxpool.Pool, jwtManager *auth.JWTManager, c
 	}
 }
 
-func GoogleLoginHandler(oauthConfig *oauth2.Config, cfg *config.Config) gin.HandlerFunc {
+func (h *AuthHandler) GoogleLogin() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		// 1. Generate state and code verifier (similar to arctic)
 		state, err := utils.GenerateRandomString(32)
 		if err != nil {
 			response.Error(ctx, response.BadRequest("failed to generate state"))
 			return
 		}
 
-		codeVerifier, err := utils.GenerateRandomString(43) // Standard length for PKCE verifier
+		codeVerifier, err := utils.GenerateRandomString(43)
 		if err != nil {
 			response.Error(ctx, response.BadRequest("failed to generate code verifier"))
 			return
 		}
 
-		// 2. Build the Google authorization URL using PKCE choices
-		// S256 challenge option generates the S256 hashed variant from the raw verifier automatically
-		url := oauthConfig.AuthCodeURL(
+		url := h.oauthConfig.AuthCodeURL(
 			state,
 			oauth2.AccessTypeOffline,
 			oauth2.S256ChallengeOption(codeVerifier),
 		)
 
-		isProd := cfg.AppEnv == "production"
+		isProd := h.cfg.AppEnv == "production"
 
-		// 3. Set the 'google_oauth_state' cookie
-		ctx.SetCookie(
-			"google_oauth_state", // Cookie name
-			state,                // Value
-			600,                  // MaxAge in seconds (10 minutes)
-			"/",                  // Path
-			"",                   // Domain (empty defaults to current host)
-			isProd,               // Secure flag (true only in production)
-			true,                 // HttpOnly flag
-		)
+		ctx.SetCookie("google_oauth_state", state, 600, "/", "", isProd, true)
+		ctx.SetCookie("google_code_verifier", codeVerifier, 600, "/", "", isProd, true)
 
-		// 4. Set the 'google_code_verifier' cookie
-		ctx.SetCookie(
-			"google_code_verifier",
-			codeVerifier,
-			600,
-			"/",
-			"",
-			isProd,
-			true,
-		)
-
-		// 5. Respond with a 302 redirect to Google login consent page.
 		ctx.Redirect(http.StatusFound, url)
 	}
 }
 
-func GoogleCallbackHandler(pool *pgxpool.Pool, oauthConfig *oauth2.Config, cfg *config.Config, jwtManager *auth.JWTManager) gin.HandlerFunc {
+func (h *AuthHandler) GoogleCallback() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		// 1. Fetch values from query parameters sent back by Google
 		code := ctx.Query("code")
 		state := ctx.Query("state")
 
@@ -166,7 +151,6 @@ func GoogleCallbackHandler(pool *pgxpool.Pool, oauthConfig *oauth2.Config, cfg *
 			return
 		}
 
-		// 2. Read stored verification tokens from the client's secure cookies
 		storedState, err := ctx.Cookie("google_oauth_state")
 		if err != nil {
 			response.Error(ctx, response.BadRequest("missing state cookie or session expired"))
@@ -179,30 +163,26 @@ func GoogleCallbackHandler(pool *pgxpool.Pool, oauthConfig *oauth2.Config, cfg *
 			return
 		}
 
-		// 3. Clear the validation cookies immediately (Security Best Practice)
-		isProd := cfg.AppEnv == "production"
+		isProd := h.cfg.AppEnv == "production"
 		ctx.SetCookie("google_oauth_state", "", -1, "/", "", isProd, true)
 		ctx.SetCookie("google_code_verifier", "", -1, "/", "", isProd, true)
 
-		// 4. Validate State against CSRF attacks
 		if state != storedState {
 			response.Error(ctx, response.BadRequest("invalid state parameter (CSRF protection failed)"))
 			return
 		}
 
-		// 5. Exchange the authorization code for an OAuth Access Token using PKCE
-		token, err := oauthConfig.Exchange(
-			context.Background(),
+		token, err := h.oauthConfig.Exchange(
+			ctx.Request.Context(),
 			code,
-			oauth2.VerifierOption(codeVerifier), // Passes the original unhashed code verifier
+			oauth2.VerifierOption(codeVerifier),
 		)
 		if err != nil {
 			response.Error(ctx, response.BadRequest("failed to exchange code for token: "+err.Error()))
 			return
 		}
 
-		// 6. Use the access token to fetch the user's profile info from Google
-		client := oauthConfig.Client(context.Background(), token)
+		client := h.oauthConfig.Client(ctx.Request.Context(), token)
 		resp, err := client.Get("https://www.googleapis.com/oauth2/v2/userinfo")
 		if err != nil {
 			response.Error(ctx, response.BadRequest("failed to fetch user info from google"))
@@ -227,18 +207,17 @@ func GoogleCallbackHandler(pool *pgxpool.Pool, oauthConfig *oauth2.Config, cfg *
 
 		ip := ctx.ClientIP()
 		userAgent := ctx.GetHeader("User-Agent")
-		res, err := services.RegisterWithGoogle(pool, *cfg, googleUser.ID, googleUser.Name, googleUser.Email, googleUser.Picture, jwtManager, ip, userAgent)
-
+		res, err := h.authService.RegisterWithGoogle(ctx.Request.Context(), googleUser.ID, googleUser.Name, googleUser.Email, googleUser.Picture, ip, userAgent)
 		if err != nil {
 			response.Error(ctx, err)
 			return
 		}
 
-		if cfg.FrontendOAuthCallbackURL == "" {
+		if h.cfg.FrontendOAuthCallbackURL == "" {
 			response.Error(ctx, response.BadRequest("FRONTEND_OAUTH_CALLBACK_URL is not configured"))
 			return
 		}
-		frontendURL, err := url.Parse(cfg.FrontendOAuthCallbackURL)
+		frontendURL, err := url.Parse(h.cfg.FrontendOAuthCallbackURL)
 		if err != nil || frontendURL.Scheme == "" || frontendURL.Host == "" {
 			response.Error(ctx, response.BadRequest("FRONTEND_OAUTH_CALLBACK_URL must be an absolute URL"))
 			return
@@ -249,8 +228,7 @@ func GoogleCallbackHandler(pool *pgxpool.Pool, oauthConfig *oauth2.Config, cfg *
 			response.Error(ctx, response.BadRequest("failed to create OAuth handoff"))
 			return
 		}
-		codeHash := auth.HMACSHA256(cfg.JWTSecret, handoffCode)
-		if err := repository.CreateOAuthHandoff(pool, codeHash, res, time.Now().Add(cfg.OAuthHandoffTTL)); err != nil {
+		if err := h.authService.CreateOAuthHandoff(ctx.Request.Context(), res, handoffCode); err != nil {
 			response.Error(ctx, response.BadRequest("failed to create OAuth handoff"))
 			return
 		}
@@ -262,25 +240,18 @@ func GoogleCallbackHandler(pool *pgxpool.Pool, oauthConfig *oauth2.Config, cfg *
 	}
 }
 
-// GoogleOAuthExchangeHandler exchanges a one-time callback code for the normal
-// auth response. The frontend must call it immediately after its redirect.
-func GoogleOAuthExchangeHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
+func (h *AuthHandler) GoogleOAuthExchange() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		var request OAuthCodeExchangeRequest
 		if err := ctx.ShouldBindJSON(&request); err != nil {
 			response.Error(ctx, response.BadRequest(err.Error()))
 			return
 		}
-		payload, err := repository.ConsumeOAuthHandoff(pool, auth.HMACSHA256(cfg.JWTSecret, request.Code))
+		result, err := h.authService.ConsumeOAuthHandoff(ctx.Request.Context(), request.Code)
 		if err != nil {
 			response.Error(ctx, response.BadRequest("invalid, expired, or already-used OAuth code"))
 			return
 		}
-		var result services.AuthResult
-		if err := json.Unmarshal(payload, &result); err != nil {
-			response.Error(ctx, response.BadRequest("failed to read OAuth result"))
-			return
-		}
-		response.JSON(ctx, http.StatusOK, "Google login successful", &result)
+		response.JSON(ctx, http.StatusOK, "Google login successful", result)
 	}
 }

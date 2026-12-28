@@ -15,6 +15,7 @@ func RegisterArtistRoutes(rg *gin.RouterGroup, artistHandler *handlers.ArtistHan
 		artist.PUT("/artworks/:id", artistHandler.UpdateArtwork())
 		artist.DELETE("/artworks/:id", artistHandler.DeleteArtwork())
 		artist.POST("/upload", fileHandler.Upload())
-		artist.POST("/tags", artistHandler.CreateArtwork())
+		artist.POST("/tags", artistHandler.CreateTag())
+		artist.GET("/tags", artistHandler.GetTags())
 	}
 }

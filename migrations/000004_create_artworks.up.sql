@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS uploaded_files (
 CREATE TABLE IF NOT EXISTS artwork_images (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     artwork_id UUID NOT NULL REFERENCES artworks(id) ON DELETE CASCADE,
+    image_url TEXT NOT NULL,
     file_id UUID NOT NULL REFERENCES uploaded_files(id) ON DELETE RESTRICT,
     is_primary BOOLEAN NOT NULL DEFAULT false,
     display_order INT NOT NULL DEFAULT 0,

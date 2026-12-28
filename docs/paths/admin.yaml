@@ -1,0 +1,15 @@
+admin_placeholder:
+  get:
+    tags:
+      - Admin
+    summary: Admin Module Placeholder
+    description: Admin endpoints (user management, platform analytics, content moderation) are under development. (Requires ADMIN role)
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: Placeholder response
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'

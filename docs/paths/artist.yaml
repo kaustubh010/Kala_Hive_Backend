@@ -1,0 +1,228 @@
+artworks:
+  post:
+    tags:
+      - Artist
+    summary: Create New Artwork
+    description: Creates a new artwork record linking uploaded image files and tag IDs. (Requires ARTIST role)
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../models/artwork.yaml#/ArtworkCreateRequest'
+          example:
+            title: "Sunset Canvas"
+            description: "Original oil painting depicting a vivid mountain sunset."
+            price: 25000
+            tags: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
+            images: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
+    responses:
+      '201':
+        description: Artwork Created Successfully
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'
+            example:
+              success: true
+              message: "Artwork Created Successfully"
+              data:
+                id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                artist_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                title: "Sunset Canvas"
+                slug: "sunset-canvas-a1b2"
+                description: "Original oil painting depicting a vivid mountain sunset."
+                price: 25000
+                status: "DRAFT"
+                is_featured: false
+                views: 0
+                favorite: 0
+                created_at: "2026-09-04T12:00:00Z"
+                updated_at: "2026-09-04T12:00:00Z"
+                tags:
+                  - id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                    Name: "Oil Painting"
+                    created_at: "2026-09-04T12:00:00Z"
+                    updated_at: "2026-09-04T12:00:00Z"
+                images:
+                  - id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+                    image_url: "http://localhost:8080/uploads/artists/7c9e.../sunset.jpg"
+                    file_id: "e8a91234-5717-4562-b3fc-2c963f66afa6"
+                    is_primary: true
+                    display_order: 1
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+
+artwork_by_id:
+  put:
+    tags:
+      - Artist
+    summary: Update Artwork Details
+    description: Updates an existing artwork record. (Currently in development - 501 Not Implemented)
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Unique Artwork UUID
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../models/artwork.yaml#/ArtworkUpdateRequest'
+          example:
+            title: "Sunset Canvas — Revised"
+            description: "Original oil painting depicting a vivid mountain sunset."
+            price: 27500
+            tags: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
+            images: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
+    responses:
+      '501':
+        description: Update artwork not implemented
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'
+            example:
+              success: false
+              message: "Update artwork not implemented"
+
+  delete:
+    tags:
+      - Artist
+    summary: Delete Artwork
+    description: Deletes an artwork record. (Currently in development - 501 Not Implemented)
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Unique Artwork UUID
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '501':
+        description: Delete artwork not implemented
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'
+            example:
+              success: false
+              message: "Delete artwork not implemented"
+
+upload:
+  post:
+    tags:
+      - Artist
+    summary: Upload File/Image
+    description: Uploads a binary file (e.g. image for artwork) to server storage. (Requires ARTIST role)
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required:
+              - file
+            properties:
+              file:
+                type: string
+                format: binary
+                description: Binary image or document file to upload
+    responses:
+      '201':
+        description: File uploaded successfully
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'
+            example:
+              success: true
+              message: "file uploaded"
+              data:
+                id: "e8a91234-5717-4562-b3fc-2c963f66afa6"
+                owner_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                storage_driver: "local"
+                object_key: "artists/7c9e6679.../sunset.jpg"
+                original_name: "sunset.jpg"
+                content_type: "image/jpeg"
+                size_bytes: 1048576
+                public_url: "http://localhost:8080/uploads/artists/7c9e.../sunset.jpg"
+                created_at: "2026-09-04T12:00:00Z"
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+
+tags:
+  get:
+    tags:
+      - Artist
+    summary: List All Tags
+    description: Retrieves all available artwork tags in system. (Requires ARTIST role)
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: List of tags
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'
+            example:
+              success: true
+              message: "ok"
+              data:
+                - id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                  Name: "Oil Painting"
+                  created_at: "2026-09-04T12:00:00Z"
+                  updated_at: "2026-09-04T12:00:00Z"
+
+  post:
+    tags:
+      - Artist
+    summary: Create New Tag
+    description: Creates a new tag for categorizing artworks. (Requires ARTIST role)
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../models/tag.yaml#/TagCreateRequest'
+          example:
+            name: "Oil Painting"
+    responses:
+      '201':
+        description: Tag Created Successfully
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'
+            example:
+              success: true
+              message: "Tag Created Successfully"
+              data:
+                id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+                Name: "Oil Painting"
+                created_at: "2026-09-04T12:00:00Z"
+                updated_at: "2026-09-04T12:00:00Z"
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'

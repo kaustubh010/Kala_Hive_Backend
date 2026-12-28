@@ -45,7 +45,7 @@ func main() {
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(authService, oauthConfig, cfg)
-	artistHandler := handlers.NewArtistHandler(artistService)
+	artistHandler := handlers.NewArtistHandler(artistService, pool)
 	fileHandler := handlers.NewFileHandler(fileService)
 
 	// Setup Router and Route Groups

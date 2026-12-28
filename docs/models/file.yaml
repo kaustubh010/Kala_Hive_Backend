@@ -1,0 +1,39 @@
+UploadedFile:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+      example: "e8a91234-5717-4562-b3fc-2c963f66afa6"
+    owner_id:
+      type: string
+      format: uuid
+      example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+    storage_driver:
+      type: string
+      example: "local"
+    bucket:
+      type: string
+      nullable: true
+      example: null
+    object_key:
+      type: string
+      example: "artists/7c9e6679.../artwork_12345.jpg"
+    original_name:
+      type: string
+      example: "my_painting.jpg"
+    content_type:
+      type: string
+      example: "image/jpeg"
+    size_bytes:
+      type: integer
+      format: int64
+      example: 2048500
+    public_url:
+      type: string
+      nullable: true
+      example: "http://localhost:8080/uploads/artists/7c9e.../artwork_12345.jpg"
+    created_at:
+      type: string
+      format: date-time
+      example: "2026-09-04T12:00:00Z"

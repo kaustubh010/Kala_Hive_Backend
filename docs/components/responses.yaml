@@ -1,0 +1,59 @@
+BadRequest:
+  description: Bad Request (Invalid input, validation error, or business logic rule violation)
+  content:
+    application/json:
+      schema:
+        $ref: '../models/envelope.yaml#/Envelope'
+      example:
+        success: false
+        message: "Email already registered"
+        error:
+          code: "bad_request"
+
+Unauthorized:
+  description: Unauthorized (Authentication token missing, invalid, or expired)
+  content:
+    application/json:
+      schema:
+        $ref: '../models/envelope.yaml#/Envelope'
+      example:
+        success: false
+        message: "authentication required"
+        error:
+          code: "unauthorized"
+
+Forbidden:
+  description: Forbidden (User authenticated but lacks required role or permissions)
+  content:
+    application/json:
+      schema:
+        $ref: '../models/envelope.yaml#/Envelope'
+      example:
+        success: false
+        message: "permission denied"
+        error:
+          code: "forbidden"
+
+NotFound:
+  description: Resource Not Found
+  content:
+    application/json:
+      schema:
+        $ref: '../models/envelope.yaml#/Envelope'
+      example:
+        success: false
+        message: "resource not found"
+        error:
+          code: "not_found"
+
+InternalError:
+  description: Internal Server Error
+  content:
+    application/json:
+      schema:
+        $ref: '../models/envelope.yaml#/Envelope'
+      example:
+        success: false
+        message: "internal server error"
+        error:
+          code: "internal_error"

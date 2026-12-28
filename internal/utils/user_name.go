@@ -1,12 +1,27 @@
 package utils
 
 import (
+	"fmt"
 	"math/rand"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
+
+var nonAlphaNumeric = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slugify(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+
+	value = nonAlphaNumeric.ReplaceAllString(value, "-")
+
+	value = strings.Trim(value, "-")
+
+	return value
+}
 
 func GenerateUserName(email string) string {
 	parts := strings.Split(email, "@")
@@ -27,4 +42,18 @@ func GenerateUserName(email string) string {
 	suffix := r.Intn(9000) + 1000
 
 	return username + strconv.Itoa(suffix)
+}
+
+func GenerateUniqueSlug(title string) string {
+	slug := slugify(title)
+
+	if slug == "" {
+		slug = "artwork"
+	}
+
+	return fmt.Sprintf(
+		"%s-%s",
+		slug,
+		uuid.NewString()[:8],
+	)
 }

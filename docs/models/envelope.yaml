@@ -1,0 +1,35 @@
+Envelope:
+  type: object
+  properties:
+    success:
+      type: boolean
+      example: true
+      default: true
+    message:
+      type: string
+      example: "Operation completed successfully"
+      default: "Operation completed successfully"
+    data:
+      type: object
+      nullable: true
+      description: Payload response data
+    error:
+      $ref: '#/ErrorResponse'
+    meta:
+      type: object
+      nullable: true
+      description: Pagination or additional metadata
+
+ErrorResponse:
+  type: object
+  properties:
+    code:
+      type: string
+      example: "bad_request"
+      default: "bad_request"
+    fields:
+      type: object
+      additionalProperties:
+        type: string
+      example:
+        email: "email is required"

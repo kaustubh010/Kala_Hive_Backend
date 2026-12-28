@@ -51,6 +51,7 @@ func Setup(router *gin.Engine, deps RouterDependencies) {
 	apiGroup := router.Group("")
 
 	// Register modular route groups
+	RegisterSwaggerRoutes(router)
 	RegisterAuthRoutes(apiGroup, deps.AuthHandler)
 	RegisterArtistRoutes(apiGroup, deps.ArtistHandler, deps.FileHandler, deps.JWTManager)
 	RegisterBuyerRoutes(apiGroup, deps.JWTManager)

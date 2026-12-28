@@ -1,0 +1,104 @@
+openapi: 3.0.3
+info:
+  title: Kala Hive Backend API
+  description: |
+    API Documentation for Kala Hive Backend Service.
+    
+    ### Features & Instructions:
+    - **Authentication**: JWT Bearer authentication is supported.
+    - **Automatic Bearer Prefix**: When clicking **Authorize**, enter ONLY your raw JWT token in the Value box. The `Bearer ` prefix is added automatically!
+    - **Instant Execution**: All endpoints have **Try It Out** enabled by default with pre-filled sample values so you can click **Execute** immediately!
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Local Development Server
+
+tags:
+  - name: Health
+    description: System status and health checks
+  - name: Auth
+    description: User registration, password login, and Google OAuth2
+  - name: Artist
+    description: Artwork management, image uploads, and tag management
+  - name: Buyer
+    description: Buyer endpoints (In development)
+  - name: Admin
+    description: Administration and moderation endpoints (In development)
+
+paths:
+  /:
+    $ref: './paths/health.yaml#/health'
+  /auth/login/google:
+    $ref: './paths/auth.yaml#/login_google'
+  /auth/callback/google:
+    $ref: './paths/auth.yaml#/callback_google'
+  /auth/google/exchange:
+    $ref: './paths/auth.yaml#/google_exchange'
+  /auth/register:
+    $ref: './paths/auth.yaml#/register'
+  /auth/login:
+    $ref: './paths/auth.yaml#/login'
+  /artist/artworks:
+    $ref: './paths/artist.yaml#/artworks'
+  /artist/artworks/{id}:
+    $ref: './paths/artist.yaml#/artwork_by_id'
+  /artist/upload:
+    $ref: './paths/artist.yaml#/upload'
+  /artist/tags:
+    $ref: './paths/artist.yaml#/tags'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      $ref: './components/security.yaml#/BearerAuth'
+
+  responses:
+    BadRequest:
+      $ref: './components/responses.yaml#/BadRequest'
+    Unauthorized:
+      $ref: './components/responses.yaml#/Unauthorized'
+    Forbidden:
+      $ref: './components/responses.yaml#/Forbidden'
+    NotFound:
+      $ref: './components/responses.yaml#/NotFound'
+    InternalError:
+      $ref: './components/responses.yaml#/InternalError'
+
+  schemas:
+    Envelope:
+      $ref: './models/envelope.yaml#/Envelope'
+    ErrorResponse:
+      $ref: './models/envelope.yaml#/ErrorResponse'
+    User:
+      $ref: './models/user.yaml#/User'
+    UserRole:
+      $ref: './models/user.yaml#/UserRole'
+    TokenPair:
+      $ref: './models/auth.yaml#/TokenPair'
+    AuthResult:
+      $ref: './models/auth.yaml#/AuthResult'
+    PasswordRegisterRequest:
+      $ref: './models/auth.yaml#/PasswordRegisterRequest'
+    PasswordLoginRequest:
+      $ref: './models/auth.yaml#/PasswordLoginRequest'
+    OAuthCodeExchangeRequest:
+      $ref: './models/auth.yaml#/OAuthCodeExchangeRequest'
+    Artwork:
+      $ref: './models/artwork.yaml#/Artwork'
+    ArtworkImage:
+      $ref: './models/artwork.yaml#/ArtworkImage'
+    ArtworkCreateRequest:
+      $ref: './models/artwork.yaml#/ArtworkCreateRequest'
+    ArtworkUpdateRequest:
+      $ref: './models/artwork.yaml#/ArtworkUpdateRequest'
+    CreateArtworkResponse:
+      $ref: './models/artwork.yaml#/CreateArtworkResponse'
+    Status:
+      $ref: './models/artwork.yaml#/Status'
+    Tag:
+      $ref: './models/tag.yaml#/Tag'
+    TagCreateRequest:
+      $ref: './models/tag.yaml#/TagCreateRequest'
+    UploadedFile:
+      $ref: './models/file.yaml#/UploadedFile'

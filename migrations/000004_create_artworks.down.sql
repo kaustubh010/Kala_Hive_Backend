@@ -1,0 +1,14 @@
+DROP INDEX IF EXISTS idx_one_primary_image_per_artwork;
+DROP INDEX IF EXISTS idx_artwork_tags_tag_id;
+DROP INDEX IF EXISTS idx_artwork_images_file_id;
+DROP INDEX IF EXISTS idx_artwork_images_artwork_id;
+DROP INDEX IF EXISTS idx_uploaded_files_owner_id;
+DROP INDEX IF EXISTS idx_artworks_created_at;
+DROP INDEX IF EXISTS idx_artworks_status;
+DROP INDEX IF EXISTS idx_artworks_artist_id;
+DROP TABLE IF EXISTS artwork_tags;
+DROP TABLE IF EXISTS artwork_images;
+DROP TABLE IF EXISTS uploaded_files;
+DROP TABLE IF EXISTS artworks;
+DROP TABLE IF EXISTS tags;
+DROP TYPE IF EXISTS enum_artwork_status;

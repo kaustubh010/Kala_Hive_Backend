@@ -1,0 +1,15 @@
+buyer_placeholder:
+  get:
+    tags:
+      - Buyer
+    summary: Buyer Module Placeholder
+    description: Buyer endpoints (browse artworks, place orders, cart management) are under development. (Requires BUYER role)
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: Placeholder response
+        content:
+          application/json:
+            schema:
+              $ref: '../models/envelope.yaml#/Envelope'

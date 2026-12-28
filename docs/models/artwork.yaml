@@ -1,0 +1,184 @@
+Status:
+  type: string
+  enum:
+    - DRAFT
+    - PUBLISHED
+    - SOLD
+    - ARCHIVED
+  example: "DRAFT"
+  default: "DRAFT"
+
+Artwork:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+      example: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+    artist_id:
+      type: string
+      format: uuid
+      example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+    title:
+      type: string
+      example: "Sunset Canvas"
+    slug:
+      type: string
+      example: "sunset-canvas-a1b2"
+    description:
+      type: string
+      nullable: true
+      example: "Original oil painting depicting a vivid mountain sunset."
+    price:
+      type: integer
+      format: int64
+      example: 25000
+    status:
+      $ref: '#/Status'
+    is_featured:
+      type: boolean
+      example: false
+    views:
+      type: integer
+      example: 12
+    favorite:
+      type: integer
+      example: 3
+    created_at:
+      type: string
+      format: date-time
+      example: "2026-09-04T12:00:00Z"
+    updated_at:
+      type: string
+      format: date-time
+      example: "2026-09-04T12:00:00Z"
+    deleted_at:
+      type: string
+      format: date-time
+      nullable: true
+
+ArtworkImage:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+      example: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+    image_url:
+      type: string
+      example: "http://localhost:8080/uploads/artists/7c9e.../sunset.jpg"
+    file_id:
+      type: string
+      format: uuid
+      example: "e8a91234-5717-4562-b3fc-2c963f66afa6"
+    is_primary:
+      type: boolean
+      example: true
+    display_order:
+      type: integer
+      example: 1
+    alt_text:
+      type: string
+      nullable: true
+      example: "Front angle view of Sunset Canvas"
+
+ArtworkCreateRequest:
+  type: object
+  required:
+    - title
+    - images
+  properties:
+    title:
+      type: string
+      example: "Sunset Canvas"
+      default: "Sunset Canvas"
+    description:
+      type: string
+      example: "Original oil painting depicting a vivid mountain sunset."
+      default: "Original oil painting depicting a vivid mountain sunset."
+    price:
+      type: integer
+      format: int64
+      example: 25000
+      default: 25000
+    tags:
+      type: array
+      items:
+        type: string
+        format: uuid
+      example: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
+      default: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
+    images:
+      type: array
+      items:
+        type: string
+        format: uuid
+      example: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
+      default: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
+
+ArtworkUpdateRequest:
+  type: object
+  description: Fields to update on an existing artwork. Omit fields that should remain unchanged.
+  properties:
+    title:
+      type: string
+      example: "Sunset Canvas — Revised"
+    description:
+      type: string
+      example: "Original oil painting depicting a vivid mountain sunset."
+    price:
+      type: integer
+      format: int64
+      example: 27500
+    tags:
+      type: array
+      items:
+        type: string
+        format: uuid
+      example: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
+    images:
+      type: array
+      items:
+        type: string
+        format: uuid
+      example: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
+
+CreateArtworkResponse:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    artist_id:
+      type: string
+      format: uuid
+    title:
+      type: string
+    slug:
+      type: string
+    description:
+      type: string
+    price:
+      type: integer
+    status:
+      $ref: '#/Status'
+    is_featured:
+      type: boolean
+    views:
+      type: integer
+    favorite:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    tags:
+      type: array
+      items:
+        $ref: './tag.yaml#/Tag'
+    images:
+      type: array
+      items:
+        $ref: '#/ArtworkImage'

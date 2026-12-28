@@ -1,0 +1,56 @@
+UserRole:
+  type: string
+  enum:
+    - BUYER
+    - ARTIST
+    - ADMIN
+  example: "ARTIST"
+  default: "ARTIST"
+
+User:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+      example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      default: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+    role:
+      $ref: '#/UserRole'
+    name:
+      type: string
+      example: "Jane Doe"
+      default: "Jane Doe"
+    email:
+      type: string
+      format: email
+      example: "jane.doe@example.com"
+      default: "jane.doe@example.com"
+    user_name:
+      type: string
+      example: "janedoe_8921"
+      default: "janedoe_8921"
+    is_active:
+      type: boolean
+      example: true
+      default: true
+    created_at:
+      type: string
+      format: date-time
+      example: "2026-09-04T12:00:00Z"
+    updated_at:
+      type: string
+      format: date-time
+      example: "2026-09-04T12:00:00Z"
+    avatar_url:
+      type: string
+      nullable: true
+      example: "https://lh3.googleusercontent.com/a/ACg8oc..."
+    phone_number:
+      type: string
+      nullable: true
+      example: "+1234567890"
+    deleted_at:
+      type: string
+      format: date-time
+      nullable: true

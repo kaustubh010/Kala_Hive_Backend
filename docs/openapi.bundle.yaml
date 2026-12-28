@@ -1,0 +1,914 @@
+openapi: 3.0.3
+info:
+  title: Kala Hive Backend API
+  description: |
+    API Documentation for Kala Hive Backend Service.
+
+    ### Features & Instructions:
+    - **Authentication**: JWT Bearer authentication is supported.
+    - **Automatic Bearer Prefix**: When clicking **Authorize**, enter ONLY your raw JWT token in the Value box. The `Bearer ` prefix is added automatically!
+    - **Instant Execution**: All endpoints have **Try It Out** enabled by default with pre-filled sample values so you can click **Execute** immediately!
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local Development Server
+tags:
+  - name: Health
+    description: System status and health checks
+  - name: Auth
+    description: User registration, password login, and Google OAuth2
+  - name: Artist
+    description: Artwork management, image uploads, and tag management
+  - name: Buyer
+    description: Buyer endpoints (In development)
+  - name: Admin
+    description: Administration and moderation endpoints (In development)
+paths:
+  /:
+    get:
+      tags:
+        - Health
+      summary: Server Health Check
+      description: Returns system operational status and database connection state.
+      responses:
+        '200':
+          description: Service is healthy and database is connected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Api is running
+                  status:
+                    type: string
+                    example: success
+                  database:
+                    type: string
+                    example: connected
+  /auth/login/google:
+    get:
+      tags:
+        - Auth
+      summary: Initiate Google OAuth2 Login
+      description: Redirects user to Google OAuth2 consent screen and sets security CSRF state cookies.
+      responses:
+        '302':
+          description: Redirect to Google OAuth consent page
+  /auth/callback/google:
+    get:
+      tags:
+        - Auth
+      summary: Google OAuth2 Callback
+      description: Handles redirect callback from Google, verifies state, fetches profile, and redirects to frontend with an OAuth handoff code.
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: OAuth authorization code returned by Google
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          description: CSRF verification state token
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirects to FRONTEND_OAUTH_CALLBACK_URL with oauth_code parameter
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /auth/google/exchange:
+    post:
+      tags:
+        - Auth
+      summary: Exchange OAuth Handoff Code for JWT Tokens
+      description: Exchanging single-use OAuth handoff code received on frontend redirect to obtain user profile and JWT access/refresh tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthCodeExchangeRequest'
+            example:
+              code: sample_oauth_code_123
+      responses:
+        '200':
+          description: Google login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: Google login successful
+                data:
+                  user:
+                    id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    role: BUYER
+                    name: Jane Doe
+                    email: jane.doe@gmail.com
+                    user_name: janedoe_4412
+                    is_active: true
+                    created_at: '2026-09-04T12:00:00Z'
+                    updated_at: '2026-09-04T12:00:00Z'
+                    avatar_url: https://lh3.googleusercontent.com/...
+                  tokens:
+                    access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                    refresh_token: a1b2c3d4e5f6...
+                    access_token_expires_at: '2026-09-04T13:00:00Z'
+                    refresh_token_expires_at: '2026-09-11T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register User with Email and Password
+      description: Creates a new user account with hashed password and returns access/refresh JWT tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordRegisterRequest'
+            example:
+              name: John Doe
+              email: john.doe@example.com
+              password: Password123
+      responses:
+        '201':
+          description: Account created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: Account Created Successfully
+                data:
+                  user:
+                    id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    role: BUYER
+                    name: John Doe
+                    email: john.doe@example.com
+                    user_name: johndoe_9812
+                    is_active: true
+                    created_at: '2026-09-04T12:00:00Z'
+                    updated_at: '2026-09-04T12:00:00Z'
+                  tokens:
+                    access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                    refresh_token: b2c3d4e5f6a1...
+                    access_token_expires_at: '2026-09-04T13:00:00Z'
+                    refresh_token_expires_at: '2026-09-11T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Login User with Email and Password
+      description: Authenticates existing user with email and password credentials.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+            example:
+              email: john.doe@example.com
+              password: Password123
+      responses:
+        '200':
+          description: Logged in successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: Logged In Successfully
+                data:
+                  user:
+                    id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    role: ARTIST
+                    name: John Doe
+                    email: john.doe@example.com
+                    user_name: johndoe_9812
+                    is_active: true
+                    created_at: '2026-09-04T12:00:00Z'
+                    updated_at: '2026-09-04T12:00:00Z'
+                  tokens:
+                    access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                    refresh_token: c3d4e5f6a1b2...
+                    access_token_expires_at: '2026-09-04T13:00:00Z'
+                    refresh_token_expires_at: '2026-09-11T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /artist/artworks:
+    post:
+      tags:
+        - Artist
+      summary: Create New Artwork
+      description: Creates a new artwork record linking uploaded image files and tag IDs. (Requires ARTIST role)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtworkCreateRequest'
+            example:
+              title: Sunset Canvas
+              description: Original oil painting depicting a vivid mountain sunset.
+              price: 25000
+              tags:
+                - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+              images:
+                - e8a91234-5717-4562-b3fc-2c963f66afa6
+      responses:
+        '201':
+          description: Artwork Created Successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: Artwork Created Successfully
+                data:
+                  id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                  artist_id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  title: Sunset Canvas
+                  slug: sunset-canvas-a1b2
+                  description: Original oil painting depicting a vivid mountain sunset.
+                  price: 25000
+                  status: DRAFT
+                  is_featured: false
+                  views: 0
+                  favorite: 0
+                  created_at: '2026-09-04T12:00:00Z'
+                  updated_at: '2026-09-04T12:00:00Z'
+                  tags:
+                    - id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+                      Name: Oil Painting
+                      created_at: '2026-09-04T12:00:00Z'
+                      updated_at: '2026-09-04T12:00:00Z'
+                  images:
+                    - id: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+                      image_url: http://localhost:8080/uploads/artists/7c9e.../sunset.jpg
+                      file_id: e8a91234-5717-4562-b3fc-2c963f66afa6
+                      is_primary: true
+                      display_order: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /artist/artworks/{id}:
+    put:
+      tags:
+        - Artist
+      summary: Update Artwork Details
+      description: Updates an existing artwork record. (Currently in development - 501 Not Implemented)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique Artwork UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtworkUpdateRequest'
+            example:
+              title: Sunset Canvas — Revised
+              description: Original oil painting depicting a vivid mountain sunset.
+              price: 27500
+              tags:
+                - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+              images:
+                - e8a91234-5717-4562-b3fc-2c963f66afa6
+      responses:
+        '501':
+          description: Update artwork not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: false
+                message: Update artwork not implemented
+    delete:
+      tags:
+        - Artist
+      summary: Delete Artwork
+      description: Deletes an artwork record. (Currently in development - 501 Not Implemented)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique Artwork UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '501':
+          description: Delete artwork not implemented
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: false
+                message: Delete artwork not implemented
+  /artist/upload:
+    post:
+      tags:
+        - Artist
+      summary: Upload File/Image
+      description: Uploads a binary file (e.g. image for artwork) to server storage. (Requires ARTIST role)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Binary image or document file to upload
+      responses:
+        '201':
+          description: File uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: file uploaded
+                data:
+                  id: e8a91234-5717-4562-b3fc-2c963f66afa6
+                  owner_id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  storage_driver: local
+                  object_key: artists/7c9e6679.../sunset.jpg
+                  original_name: sunset.jpg
+                  content_type: image/jpeg
+                  size_bytes: 1048576
+                  public_url: http://localhost:8080/uploads/artists/7c9e.../sunset.jpg
+                  created_at: '2026-09-04T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /artist/tags:
+    get:
+      tags:
+        - Artist
+      summary: List All Tags
+      description: Retrieves all available artwork tags in system. (Requires ARTIST role)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of tags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: ok
+                data:
+                  - id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+                    Name: Oil Painting
+                    created_at: '2026-09-04T12:00:00Z'
+                    updated_at: '2026-09-04T12:00:00Z'
+    post:
+      tags:
+        - Artist
+      summary: Create New Tag
+      description: Creates a new tag for categorizing artworks. (Requires ARTIST role)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagCreateRequest'
+            example:
+              name: Oil Painting
+      responses:
+        '201':
+          description: Tag Created Successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+              example:
+                success: true
+                message: Tag Created Successfully
+                data:
+                  id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+                  Name: Oil Painting
+                  created_at: '2026-09-04T12:00:00Z'
+                  updated_at: '2026-09-04T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Enter your raw JWT access token below.
+        Note: The "Bearer " prefix is automatically prepended by Swagger UI, so paste ONLY your raw token here.
+  responses:
+    BadRequest:
+      description: Bad Request (Invalid input, validation error, or business logic rule violation)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
+          example:
+            success: false
+            message: Email already registered
+            error:
+              code: bad_request
+    Unauthorized:
+      description: Unauthorized (Authentication token missing, invalid, or expired)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
+          example:
+            success: false
+            message: authentication required
+            error:
+              code: unauthorized
+    Forbidden:
+      description: Forbidden (User authenticated but lacks required role or permissions)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
+          example:
+            success: false
+            message: permission denied
+            error:
+              code: forbidden
+    NotFound:
+      description: Resource Not Found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
+          example:
+            success: false
+            message: resource not found
+            error:
+              code: not_found
+    InternalError:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Envelope'
+          example:
+            success: false
+            message: internal server error
+            error:
+              code: internal_error
+  schemas:
+    Envelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+          default: true
+        message:
+          type: string
+          example: Operation completed successfully
+          default: Operation completed successfully
+        data:
+          type: object
+          nullable: true
+          description: Payload response data
+        error:
+          $ref: '#/components/schemas/ErrorResponse'
+        meta:
+          type: object
+          nullable: true
+          description: Pagination or additional metadata
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: bad_request
+          default: bad_request
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          example:
+            email: email is required
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+          default: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        role:
+          $ref: '#/components/schemas/UserRole'
+        name:
+          type: string
+          example: Jane Doe
+          default: Jane Doe
+        email:
+          type: string
+          format: email
+          example: jane.doe@example.com
+          default: jane.doe@example.com
+        user_name:
+          type: string
+          example: janedoe_8921
+          default: janedoe_8921
+        is_active:
+          type: boolean
+          example: true
+          default: true
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'
+        avatar_url:
+          type: string
+          nullable: true
+          example: https://lh3.googleusercontent.com/a/ACg8oc...
+        phone_number:
+          type: string
+          nullable: true
+          example: '+1234567890'
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    UserRole:
+      type: string
+      enum:
+        - BUYER
+        - ARTIST
+        - ADMIN
+      example: ARTIST
+      default: ARTIST
+    TokenPair:
+      type: object
+      properties:
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refresh_token:
+          type: string
+          example: d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4
+        access_token_expires_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T13:00:00Z'
+        refresh_token_expires_at:
+          type: string
+          format: date-time
+          example: '2026-09-11T12:00:00Z'
+    AuthResult:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        tokens:
+          $ref: '#/components/schemas/TokenPair'
+    PasswordRegisterRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          example: John Doe
+          default: John Doe
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+          default: john.doe@example.com
+        password:
+          type: string
+          format: password
+          minLength: 6
+          example: Password123
+          default: Password123
+    PasswordLoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+          default: john.doe@example.com
+        password:
+          type: string
+          format: password
+          minLength: 6
+          example: Password123
+          default: Password123
+    OAuthCodeExchangeRequest:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          example: sample_oauth_code_123
+          default: sample_oauth_code_123
+    Artwork:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        artist_id:
+          type: string
+          format: uuid
+          example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        title:
+          type: string
+          example: Sunset Canvas
+        slug:
+          type: string
+          example: sunset-canvas-a1b2
+        description:
+          type: string
+          nullable: true
+          example: Original oil painting depicting a vivid mountain sunset.
+        price:
+          type: integer
+          format: int64
+          example: 25000
+        status:
+          $ref: '#/components/schemas/Status'
+        is_featured:
+          type: boolean
+          example: false
+        views:
+          type: integer
+          example: 12
+        favorite:
+          type: integer
+          example: 3
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    ArtworkImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+        image_url:
+          type: string
+          example: http://localhost:8080/uploads/artists/7c9e.../sunset.jpg
+        file_id:
+          type: string
+          format: uuid
+          example: e8a91234-5717-4562-b3fc-2c963f66afa6
+        is_primary:
+          type: boolean
+          example: true
+        display_order:
+          type: integer
+          example: 1
+        alt_text:
+          type: string
+          nullable: true
+          example: Front angle view of Sunset Canvas
+    ArtworkCreateRequest:
+      type: object
+      required:
+        - title
+        - images
+      properties:
+        title:
+          type: string
+          example: Sunset Canvas
+          default: Sunset Canvas
+        description:
+          type: string
+          example: Original oil painting depicting a vivid mountain sunset.
+          default: Original oil painting depicting a vivid mountain sunset.
+        price:
+          type: integer
+          format: int64
+          example: 25000
+          default: 25000
+        tags:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example:
+            - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+          default:
+            - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+        images:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example:
+            - e8a91234-5717-4562-b3fc-2c963f66afa6
+          default:
+            - e8a91234-5717-4562-b3fc-2c963f66afa6
+    ArtworkUpdateRequest:
+      type: object
+      description: Fields to update on an existing artwork. Omit fields that should remain unchanged.
+      properties:
+        title:
+          type: string
+          example: Sunset Canvas — Revised
+        description:
+          type: string
+          example: Original oil painting depicting a vivid mountain sunset.
+        price:
+          type: integer
+          format: int64
+          example: 27500
+        tags:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example:
+            - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+        images:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example:
+            - e8a91234-5717-4562-b3fc-2c963f66afa6
+    CreateArtworkResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        artist_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        price:
+          type: integer
+        status:
+          $ref: '#/components/schemas/Status'
+        is_featured:
+          type: boolean
+        views:
+          type: integer
+        favorite:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtworkImage'
+    Status:
+      type: string
+      enum:
+        - DRAFT
+        - PUBLISHED
+        - SOLD
+        - ARCHIVED
+      example: DRAFT
+      default: DRAFT
+    Tag:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+        Name:
+          type: string
+          example: Oil Painting
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'
+    TagCreateRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          example: Oil Painting
+          default: Oil Painting
+    UploadedFile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: e8a91234-5717-4562-b3fc-2c963f66afa6
+        owner_id:
+          type: string
+          format: uuid
+          example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        storage_driver:
+          type: string
+          example: local
+        bucket:
+          type: string
+          nullable: true
+          example: null
+        object_key:
+          type: string
+          example: artists/7c9e6679.../artwork_12345.jpg
+        original_name:
+          type: string
+          example: my_painting.jpg
+        content_type:
+          type: string
+          example: image/jpeg
+        size_bytes:
+          type: integer
+          format: int64
+          example: 2048500
+        public_url:
+          type: string
+          nullable: true
+          example: http://localhost:8080/uploads/artists/7c9e.../artwork_12345.jpg
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-09-04T12:00:00Z'

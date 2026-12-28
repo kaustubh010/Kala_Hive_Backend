@@ -1,0 +1,76 @@
+PasswordRegisterRequest:
+  type: object
+  required:
+    - name
+    - email
+    - password
+  properties:
+    name:
+      type: string
+      example: "John Doe"
+      default: "John Doe"
+    email:
+      type: string
+      format: email
+      example: "john.doe@example.com"
+      default: "john.doe@example.com"
+    password:
+      type: string
+      format: password
+      minLength: 6
+      example: "Password123"
+      default: "Password123"
+
+PasswordLoginRequest:
+  type: object
+  required:
+    - email
+    - password
+  properties:
+    email:
+      type: string
+      format: email
+      example: "john.doe@example.com"
+      default: "john.doe@example.com"
+    password:
+      type: string
+      format: password
+      minLength: 6
+      example: "Password123"
+      default: "Password123"
+
+OAuthCodeExchangeRequest:
+  type: object
+  required:
+    - code
+  properties:
+    code:
+      type: string
+      example: "sample_oauth_code_123"
+      default: "sample_oauth_code_123"
+
+TokenPair:
+  type: object
+  properties:
+    access_token:
+      type: string
+      example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    refresh_token:
+      type: string
+      example: "d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4"
+    access_token_expires_at:
+      type: string
+      format: date-time
+      example: "2026-09-04T13:00:00Z"
+    refresh_token_expires_at:
+      type: string
+      format: date-time
+      example: "2026-09-11T12:00:00Z"
+
+AuthResult:
+  type: object
+  properties:
+    user:
+      $ref: './user.yaml#/User'
+    tokens:
+      $ref: '#/TokenPair'

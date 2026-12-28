@@ -1,0 +1,7 @@
+BearerAuth:
+  type: http
+  scheme: bearer
+  bearerFormat: JWT
+  description: |
+    Enter your raw JWT access token below.
+    Note: The "Bearer " prefix is automatically prepended by Swagger UI, so paste ONLY your raw token here.

@@ -225,3 +225,143 @@ audit_logs:
         content:
           application/json:
             schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+featured:
+  get:
+    tags: [Admin]
+    summary: List Featured Items
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: item_type, in: query, schema: { type: string, enum: [artist, artwork] } }
+      - { name: is_active, in: query, schema: { type: boolean } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Featured items, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  post:
+    tags: [Admin]
+    summary: Feature an Artist or Artwork
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [item_type, item_id]
+            properties:
+              item_type: { type: string, enum: [artist, artwork] }
+              item_id: { type: string, format: uuid }
+              position: { type: integer, default: 0 }
+              starts_at: { type: string, format: date-time }
+              ends_at: { type: string, format: date-time }
+              is_active: { type: boolean, default: true }
+    responses:
+      '201': { description: Featured item created, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+featured_by_id:
+  put:
+    tags: [Admin]
+    summary: Update Featured Item
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { type: object }
+    responses:
+      '200': { description: Featured item updated, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  delete:
+    tags: [Admin]
+    summary: Remove Featured Item
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Featured item removed, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+coupons:
+  get:
+    tags: [Admin]
+    summary: List Coupons
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: is_active, in: query, schema: { type: boolean } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Paginated coupons, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  post:
+    tags: [Admin]
+    summary: Create Coupon
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, discount_type, value, valid_from, valid_until]
+            properties:
+              code: { type: string }
+              discount_type: { type: string, enum: [flat, percentage] }
+              value: { type: integer }
+              min_order_amount: { type: integer, format: int64 }
+              max_discount_amount: { type: integer, format: int64 }
+              usage_limit: { type: integer }
+              valid_from: { type: string, format: date-time }
+              valid_until: { type: string, format: date-time }
+              is_active: { type: boolean, default: true }
+    responses:
+      '201': { description: Coupon created, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+coupon_by_id:
+  patch:
+    tags: [Admin]
+    summary: Update Coupon
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { type: object }
+    responses:
+      '200': { description: Coupon updated, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+orders:
+  get:
+    tags: [Admin]
+    summary: Monitor All Orders
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: status, in: query, schema: { type: string, enum: [placed, preparing, shipped, delivered, completed, cancelled] } }
+      - { name: user_id, in: query, schema: { type: string, format: uuid } }
+      - { name: search, in: query, schema: { type: string } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Paginated orders, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+order_status:
+  patch:
+    tags: [Admin]
+    summary: Override Order Status
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: { type: string, enum: [placed, preparing, shipped, delivered, completed, cancelled] }
+              note: { type: string }
+    responses:
+      '200': { description: Order status updated and logged, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }

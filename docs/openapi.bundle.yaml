@@ -1,13 +1,6 @@
 openapi: 3.0.3
 info:
   title: Kala Hive Backend API
-  description: |
-    API Documentation for Kala Hive Backend Service.
-
-    ### Features & Instructions:
-    - **Authentication**: JWT Bearer authentication is supported.
-    - **Automatic Bearer Prefix**: When clicking **Authorize**, enter ONLY your raw JWT token in the Value box. The `Bearer ` prefix is added automatically!
-    - **Onboarding Flow**: All new users register as `BUYER` and apply to become artists via `POST /artist/apply`.
   version: 1.0.0
 servers:
   - url: http://localhost:8080
@@ -15,6 +8,8 @@ servers:
 tags:
   - name: Health
     description: System status and health checks
+  - name: Public
+    description: Public artwork search/filtering, artist portfolios, collections, tags, and featured content
   - name: Auth
     description: Registration, login, token lifecycle, profile, and Google OAuth2
   - name: Files
@@ -22,7 +17,7 @@ tags:
   - name: Artist
     description: Artist onboarding, profile, verification, dashboard, artworks, and tags
   - name: Buyer
-    description: Buyer endpoints (Planned — Phase 3)
+    description: Favorites, cart, addresses, coupon validation, and orders
   - name: Admin
     description: User management, artist verification review, artwork moderation, and audit logs
 paths:
@@ -51,6 +46,251 @@ paths:
                     example: connected
         '503':
           description: Database is unreachable
+  /artworks:
+    get:
+      tags:
+        - Public
+      summary: Search, Filter & Sort Public Artworks
+      description: Full-text search via Postgres tsvector plus filtering by price range, style, medium, artist, collection, tags (UUID or slug), availability, and featured status.
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: min_price
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: max_price
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: style
+          in: query
+          schema:
+            type: string
+        - name: medium
+          in: query
+          schema:
+            type: string
+        - name: artist_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: artist
+          in: query
+          description: Artist username
+          schema:
+            type: string
+        - name: collection
+          in: query
+          description: Collection slug
+          schema:
+            type: string
+        - name: tags
+          in: query
+          description: Comma-separated tag slugs or UUIDs
+          schema:
+            type: string
+        - name: availability
+          in: query
+          schema:
+            type: string
+            enum:
+              - available
+              - published
+              - sold
+              - all
+        - name: featured
+          in: query
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - price_asc
+              - price_desc
+              - newest
+              - popularity
+              - recently_added
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated artwork results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /artworks/{slug}:
+    get:
+      tags:
+        - Public
+      summary: Get Public Artwork by Slug
+      description: Returns published/sold artwork details and increments view_count.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Artwork detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /tags:
+    get:
+      tags:
+        - Public
+      summary: List Public Tags
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum:
+              - style
+              - medium
+              - theme
+              - other
+      responses:
+        '200':
+          description: List of tags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artists:
+    get:
+      tags:
+        - Public
+      summary: Browse Verified Artists
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of verified artists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artists/{user_name}:
+    get:
+      tags:
+        - Public
+      summary: Get Public Artist Portfolio
+      parameters:
+        - name: user_name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public artist portfolio with artworks and collections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /collections:
+    get:
+      tags:
+        - Public
+      summary: Browse Public Collections
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: artist_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated public collections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /collections/{slug}:
+    get:
+      tags:
+        - Public
+      summary: Get Public Collection by Slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Collection detail with ordered published artworks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /featured:
+    get:
+      tags:
+        - Public
+      summary: Get Active Featured Artists & Artworks
+      responses:
+        '200':
+          description: Active scheduled featured items ordered by position
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
   /auth/login/google:
     get:
       tags:
@@ -728,6 +968,716 @@ paths:
                 $ref: '#/components/schemas/Envelope'
         '409':
           description: Tag name or slug already exists
+  /artist/collections:
+    post:
+      tags:
+        - Artist
+      summary: Create Artwork Collection
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                cover_image_url:
+                  type: string
+                is_public:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Collection created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    get:
+      tags:
+        - Artist
+      summary: List Own Collections
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Artist collections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/collections/{id}:
+    get:
+      tags:
+        - Artist
+      summary: Get Own Collection Detail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Collection with ordered artworks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    put:
+      tags:
+        - Artist
+      summary: Update Own Collection
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Collection updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    delete:
+      tags:
+        - Artist
+      summary: Delete Own Collection
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Collection deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/collections/{id}/artworks:
+    post:
+      tags:
+        - Artist
+      summary: Add or Reorder Artworks in Collection
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - artworks
+              properties:
+                artworks:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - artwork_id
+                    properties:
+                      artwork_id:
+                        type: string
+                        format: uuid
+                      display_order:
+                        type: integer
+      responses:
+        '200':
+          description: Collection artworks updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/collections/{id}/artworks/{artwork_id}:
+    delete:
+      tags:
+        - Artist
+      summary: Remove Artwork from Collection
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: artwork_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Artwork removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/orders:
+    get:
+      tags:
+        - Artist
+      summary: List Orders Containing Artist's Artworks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - placed
+              - preparing
+              - shipped
+              - delivered
+              - completed
+              - cancelled
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/orders/{id}:
+    get:
+      tags:
+        - Artist
+      summary: Get Artist Order Detail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/orders/{id}/status:
+    patch:
+      tags:
+        - Artist
+      summary: Mark Order as Preparing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - preparing
+                note:
+                  type: string
+      responses:
+        '200':
+          description: Order status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/favorites:
+    get:
+      tags:
+        - Buyer
+      summary: List Buyer Favorites
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated favorites
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/favorites/{artwork_id}:
+    post:
+      tags:
+        - Buyer
+      summary: Add Artwork to Favorites
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: artwork_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Added to favorites
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '409':
+          description: Already in favorites
+    delete:
+      tags:
+        - Buyer
+      summary: Remove Artwork from Favorites
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: artwork_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Removed from favorites
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /buyer/cart:
+    get:
+      tags:
+        - Buyer
+      summary: Get Buyer Cart
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current cart with availability flags and subtotal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/cart/items:
+    post:
+      tags:
+        - Buyer
+      summary: Add Item to Cart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - artwork_id
+                - quantity
+              properties:
+                artwork_id:
+                  type: string
+                  format: uuid
+                quantity:
+                  type: integer
+                  minimum: 1
+                  default: 1
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/cart/items/{artwork_id}:
+    patch:
+      tags:
+        - Buyer
+      summary: Update Cart Item Quantity
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: artwork_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - quantity
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    delete:
+      tags:
+        - Buyer
+      summary: Remove Item from Cart
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: artwork_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/addresses:
+    get:
+      tags:
+        - Buyer
+      summary: List Saved Addresses
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Saved addresses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    post:
+      tags:
+        - Buyer
+      summary: Add Saved Address
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - full_name
+                - phone
+                - address_line
+                - city
+                - state
+                - pincode
+              properties:
+                label:
+                  type: string
+                  example: Home
+                full_name:
+                  type: string
+                phone:
+                  type: string
+                address_line:
+                  type: string
+                city:
+                  type: string
+                state:
+                  type: string
+                pincode:
+                  type: string
+                country:
+                  type: string
+                  default: India
+                is_default:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Address saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/addresses/{id}:
+    put:
+      tags:
+        - Buyer
+      summary: Update Saved Address
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Address updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    delete:
+      tags:
+        - Buyer
+      summary: Delete Saved Address
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Address deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/coupons/validate:
+    post:
+      tags:
+        - Buyer
+      summary: Validate Coupon Against Current Cart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  example: WELCOME10
+      responses:
+        '200':
+          description: Coupon discount breakdown
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/orders:
+    post:
+      tags:
+        - Buyer
+      summary: Place Order from Cart
+      description: Atomically snapshots shipping address & items, marks artworks SOLD (preventing double-sell), applies optional coupon, creates order_status_history, and clears cart.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                address_id:
+                  type: string
+                  format: uuid
+                shipping:
+                  type: object
+                  properties:
+                    full_name:
+                      type: string
+                    phone:
+                      type: string
+                    address_line:
+                      type: string
+                    city:
+                      type: string
+                    state:
+                      type: string
+                    pincode:
+                      type: string
+                    country:
+                      type: string
+                coupon_code:
+                  type: string
+      responses:
+        '201':
+          description: Order placed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '409':
+          description: Artwork already purchased
+    get:
+      tags:
+        - Buyer
+      summary: List Buyer Order History
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - placed
+              - preparing
+              - shipped
+              - delivered
+              - completed
+              - cancelled
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/orders/{id}:
+    get:
+      tags:
+        - Buyer
+      summary: Get Buyer Order Detail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Order detail with items and status history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /buyer/orders/{id}/cancel:
+    post:
+      tags:
+        - Buyer
+      summary: Cancel Buyer Order
+      description: Allowed when order status is placed or preparing. Restores artworks to PUBLISHED and decrements coupon usage.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
   /admin/users:
     get:
       tags:
@@ -993,6 +1943,326 @@ paths:
       responses:
         '200':
           description: Artwork status updated and logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/featured:
+    get:
+      tags:
+        - Admin
+      summary: List Featured Items
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: item_type
+          in: query
+          schema:
+            type: string
+            enum:
+              - artist
+              - artwork
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Featured items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    post:
+      tags:
+        - Admin
+      summary: Feature an Artist or Artwork
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - item_type
+                - item_id
+              properties:
+                item_type:
+                  type: string
+                  enum:
+                    - artist
+                    - artwork
+                item_id:
+                  type: string
+                  format: uuid
+                position:
+                  type: integer
+                  default: 0
+                starts_at:
+                  type: string
+                  format: date-time
+                ends_at:
+                  type: string
+                  format: date-time
+                is_active:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Featured item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/featured/{id}:
+    put:
+      tags:
+        - Admin
+      summary: Update Featured Item
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Featured item updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    delete:
+      tags:
+        - Admin
+      summary: Remove Featured Item
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Featured item removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/coupons:
+    get:
+      tags:
+        - Admin
+      summary: List Coupons
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated coupons
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    post:
+      tags:
+        - Admin
+      summary: Create Coupon
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+                - discount_type
+                - value
+                - valid_from
+                - valid_until
+              properties:
+                code:
+                  type: string
+                discount_type:
+                  type: string
+                  enum:
+                    - flat
+                    - percentage
+                value:
+                  type: integer
+                min_order_amount:
+                  type: integer
+                  format: int64
+                max_discount_amount:
+                  type: integer
+                  format: int64
+                usage_limit:
+                  type: integer
+                valid_from:
+                  type: string
+                  format: date-time
+                valid_until:
+                  type: string
+                  format: date-time
+                is_active:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Coupon created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/coupons/{id}:
+    patch:
+      tags:
+        - Admin
+      summary: Update Coupon
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Coupon updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/orders:
+    get:
+      tags:
+        - Admin
+      summary: Monitor All Orders
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - placed
+              - preparing
+              - shipped
+              - delivered
+              - completed
+              - cancelled
+        - name: user_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/orders/{id}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Override Order Status
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - placed
+                    - preparing
+                    - shipped
+                    - delivered
+                    - completed
+                    - cancelled
+                note:
+                  type: string
+      responses:
+        '200':
+          description: Order status updated and logged
           content:
             application/json:
               schema:

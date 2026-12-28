@@ -1,13 +1,6 @@
 openapi: 3.0.3
 info:
   title: Kala Hive Backend API
-  description: |
-    API Documentation for Kala Hive Backend Service.
-
-    ### Features & Instructions:
-    - **Authentication**: JWT Bearer authentication is supported.
-    - **Automatic Bearer Prefix**: When clicking **Authorize**, enter ONLY your raw JWT token in the Value box. The `Bearer ` prefix is added automatically!
-    - **Onboarding Flow**: All new users register as `BUYER` and apply to become artists via `POST /artist/apply`.
   version: 1.0.0
 
 servers:
@@ -17,6 +10,8 @@ servers:
 tags:
   - name: Health
     description: System status and health checks
+  - name: Public
+    description: Public artwork search/filtering, artist portfolios, collections, tags, and featured content
   - name: Auth
     description: Registration, login, token lifecycle, profile, and Google OAuth2
   - name: Files
@@ -24,13 +19,29 @@ tags:
   - name: Artist
     description: Artist onboarding, profile, verification, dashboard, artworks, and tags
   - name: Buyer
-    description: Buyer endpoints (Planned — Phase 3)
+    description: Favorites, cart, addresses, coupon validation, and orders
   - name: Admin
     description: User management, artist verification review, artwork moderation, and audit logs
 
 paths:
   /:
     $ref: './paths/health.yaml#/health'
+  /artworks:
+    $ref: './paths/public.yaml#/artworks'
+  /artworks/{slug}:
+    $ref: './paths/public.yaml#/artwork_by_slug'
+  /tags:
+    $ref: './paths/public.yaml#/tags'
+  /artists:
+    $ref: './paths/public.yaml#/artists'
+  /artists/{user_name}:
+    $ref: './paths/public.yaml#/artist_portfolio'
+  /collections:
+    $ref: './paths/public.yaml#/collections'
+  /collections/{slug}:
+    $ref: './paths/public.yaml#/collection_by_slug'
+  /featured:
+    $ref: './paths/public.yaml#/featured'
   /auth/login/google:
     $ref: './paths/auth.yaml#/login_google'
   /auth/callback/google:
@@ -73,6 +84,42 @@ paths:
     $ref: './paths/artist.yaml#/artwork_status'
   /artist/tags:
     $ref: './paths/artist.yaml#/tags'
+  /artist/collections:
+    $ref: './paths/artist.yaml#/collections'
+  /artist/collections/{id}:
+    $ref: './paths/artist.yaml#/collection_by_id'
+  /artist/collections/{id}/artworks:
+    $ref: './paths/artist.yaml#/collection_artworks'
+  /artist/collections/{id}/artworks/{artwork_id}:
+    $ref: './paths/artist.yaml#/collection_artwork_by_id'
+  /artist/orders:
+    $ref: './paths/artist.yaml#/orders'
+  /artist/orders/{id}:
+    $ref: './paths/artist.yaml#/order_by_id'
+  /artist/orders/{id}/status:
+    $ref: './paths/artist.yaml#/order_status'
+  /buyer/favorites:
+    $ref: './paths/buyer.yaml#/favorites'
+  /buyer/favorites/{artwork_id}:
+    $ref: './paths/buyer.yaml#/favorite_by_artwork'
+  /buyer/cart:
+    $ref: './paths/buyer.yaml#/cart'
+  /buyer/cart/items:
+    $ref: './paths/buyer.yaml#/cart_items'
+  /buyer/cart/items/{artwork_id}:
+    $ref: './paths/buyer.yaml#/cart_item_by_artwork'
+  /buyer/addresses:
+    $ref: './paths/buyer.yaml#/addresses'
+  /buyer/addresses/{id}:
+    $ref: './paths/buyer.yaml#/address_by_id'
+  /buyer/coupons/validate:
+    $ref: './paths/buyer.yaml#/coupons_validate'
+  /buyer/orders:
+    $ref: './paths/buyer.yaml#/orders'
+  /buyer/orders/{id}:
+    $ref: './paths/buyer.yaml#/order_by_id'
+  /buyer/orders/{id}/cancel:
+    $ref: './paths/buyer.yaml#/order_cancel'
   /admin/users:
     $ref: './paths/admin.yaml#/users'
   /admin/users/{id}:
@@ -89,6 +136,18 @@ paths:
     $ref: './paths/admin.yaml#/artworks'
   /admin/artworks/{id}/status:
     $ref: './paths/admin.yaml#/artwork_status'
+  /admin/featured:
+    $ref: './paths/admin.yaml#/featured'
+  /admin/featured/{id}:
+    $ref: './paths/admin.yaml#/featured_by_id'
+  /admin/coupons:
+    $ref: './paths/admin.yaml#/coupons'
+  /admin/coupons/{id}:
+    $ref: './paths/admin.yaml#/coupon_by_id'
+  /admin/orders:
+    $ref: './paths/admin.yaml#/orders'
+  /admin/orders/{id}/status:
+    $ref: './paths/admin.yaml#/order_status'
   /admin/audit-logs:
     $ref: './paths/admin.yaml#/audit_logs'
 

@@ -13,13 +13,15 @@ import (
 )
 
 type RouterDependencies struct {
-	Config        *config.Config
-	Pool          *pgxpool.Pool
-	JWTManager    *auth.JWTManager
-	AuthHandler   *handlers.AuthHandler
-	ArtistHandler *handlers.ArtistHandler
-	AdminHandler  *handlers.AdminHandler
-	FileHandler   *handlers.FileHandler
+	Config            *config.Config
+	Pool              *pgxpool.Pool
+	JWTManager        *auth.JWTManager
+	AuthHandler       *handlers.AuthHandler
+	ArtistHandler     *handlers.ArtistHandler
+	AdminHandler      *handlers.AdminHandler
+	CollectionHandler *handlers.CollectionHandler
+	CommerceHandler   *handlers.CommerceHandler
+	FileHandler       *handlers.FileHandler
 }
 
 func Setup(router *gin.Engine, deps RouterDependencies) {
@@ -77,9 +79,10 @@ func Setup(router *gin.Engine, deps RouterDependencies) {
 
 	// Register modular route groups
 	RegisterSwaggerRoutes(router)
+	RegisterPublicRoutes(apiGroup, deps.CollectionHandler)
 	RegisterAuthRoutes(apiGroup, deps.AuthHandler, deps.JWTManager)
 	RegisterFileRoutes(apiGroup, deps.FileHandler, deps.JWTManager)
-	RegisterArtistRoutes(apiGroup, deps.ArtistHandler, deps.JWTManager)
-	RegisterBuyerRoutes(apiGroup, deps.JWTManager)
-	RegisterAdminRoutes(apiGroup, deps.AdminHandler, deps.JWTManager)
+	RegisterArtistRoutes(apiGroup, deps.ArtistHandler, deps.CollectionHandler, deps.CommerceHandler, deps.JWTManager)
+	RegisterBuyerRoutes(apiGroup, deps.CommerceHandler, deps.JWTManager)
+	RegisterAdminRoutes(apiGroup, deps.AdminHandler, deps.CollectionHandler, deps.CommerceHandler, deps.JWTManager)
 }

@@ -823,6 +823,11 @@ func GetArtistDashboard(ctx context.Context, pool *pgxpool.Pool, artistID uuid.U
 	if err != nil {
 		return nil, err
 	}
-	dash.PendingOrders = 0 // Orders table lands in Phase 3
+	_ = pool.QueryRow(ctx, `
+		SELECT COUNT(DISTINCT o.id)
+		FROM orders o
+		INNER JOIN order_items oi ON oi.order_id = o.id
+		WHERE oi.artist_id = $1 AND o.status IN ('placed', 'preparing')
+	`, artistID).Scan(&dash.PendingOrders)
 	return &dash, nil
 }

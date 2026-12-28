@@ -4,8 +4,8 @@ UserRole:
     - BUYER
     - ARTIST
     - ADMIN
-  example: "ARTIST"
-  default: "ARTIST"
+  example: "BUYER"
+  default: "BUYER"
 
 User:
   type: object
@@ -14,26 +14,25 @@ User:
       type: string
       format: uuid
       example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-      default: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
     role:
       $ref: '#/UserRole'
     name:
       type: string
       example: "Jane Doe"
-      default: "Jane Doe"
     email:
       type: string
       format: email
       example: "jane.doe@example.com"
-      default: "jane.doe@example.com"
     user_name:
       type: string
       example: "janedoe_8921"
-      default: "janedoe_8921"
     is_active:
       type: boolean
       example: true
-      default: true
+    email_verified_at:
+      type: string
+      format: date-time
+      nullable: true
     created_at:
       type: string
       format: date-time
@@ -49,7 +48,11 @@ User:
     phone_number:
       type: string
       nullable: true
-      example: "+1234567890"
+      example: "+919876543210"
+    location:
+      type: string
+      nullable: true
+      example: "Mumbai, India"
     deleted_at:
       type: string
       format: date-time

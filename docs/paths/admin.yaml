@@ -1,15 +1,227 @@
-admin_placeholder:
+users:
   get:
-    tags:
-      - Admin
-    summary: Admin Module Placeholder
-    description: Admin endpoints (user management, platform analytics, content moderation) are under development. (Requires ADMIN role)
+    tags: [Admin]
+    summary: List Users
     security:
       - BearerAuth: []
+    parameters:
+      - name: role
+        in: query
+        schema: { type: string, enum: [BUYER, ARTIST, ADMIN] }
+      - name: is_active
+        in: query
+        schema: { type: boolean }
+      - name: search
+        in: query
+        schema: { type: string }
+      - name: page
+        in: query
+        schema: { type: integer, default: 1 }
+      - name: limit
+        in: query
+        schema: { type: integer, default: 20 }
     responses:
       '200':
-        description: Placeholder response
+        description: Paginated list of users
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+user_by_id:
+  get:
+    tags: [Admin]
+    summary: Get User Details
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    responses:
+      '200':
+        description: User details
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+
+user_status:
+  patch:
+    tags: [Admin]
+    summary: Enable or Disable User Account
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [is_active]
+            properties:
+              is_active: { type: boolean }
+    responses:
+      '200':
+        description: User status updated and logged to admin_actions
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+verification_requests:
+  get:
+    tags: [Admin]
+    summary: List Artist Verification Requests
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: status
+        in: query
+        schema: { type: string, enum: [pending, approved, rejected] }
+      - name: page
+        in: query
+        schema: { type: integer, default: 1 }
+      - name: limit
+        in: query
+        schema: { type: integer, default: 20 }
+    responses:
+      '200':
+        description: Paginated list of verification requests
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+verification_request_by_id:
+  get:
+    tags: [Admin]
+    summary: Get Verification Request Details
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    responses:
+      '200':
+        description: Verification request details
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+verification_review:
+  patch:
+    tags: [Admin]
+    summary: Approve or Reject Artist Verification Request
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: { type: string, enum: [approved, rejected] }
+              admin_notes: { type: string }
+    responses:
+      '200':
+        description: Verification request reviewed, artist profile updated, and action logged
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+artworks:
+  get:
+    tags: [Admin]
+    summary: List All Artworks for Moderation
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: status
+        in: query
+        schema: { type: string, enum: [DRAFT, PUBLISHED, SOLD, ARCHIVED] }
+      - name: artist_id
+        in: query
+        schema: { type: string, format: uuid }
+      - name: search
+        in: query
+        schema: { type: string }
+      - name: page
+        in: query
+        schema: { type: integer, default: 1 }
+      - name: limit
+        in: query
+        schema: { type: integer, default: 20 }
+    responses:
+      '200':
+        description: Paginated list of artworks
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+artwork_status:
+  patch:
+    tags: [Admin]
+    summary: Moderate Artwork Status
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: { type: string, enum: [DRAFT, PUBLISHED, SOLD, ARCHIVED] }
+              reason: { type: string }
+    responses:
+      '200':
+        description: Artwork status updated and logged
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+audit_logs:
+  get:
+    tags: [Admin]
+    summary: List Admin Audit Logs
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: admin_id
+        in: query
+        schema: { type: string, format: uuid }
+      - name: entity_type
+        in: query
+        schema: { type: string }
+      - name: page
+        in: query
+        schema: { type: integer, default: 1 }
+      - name: limit
+        in: query
+        schema: { type: integer, default: 20 }
+    responses:
+      '200':
+        description: Paginated list of admin_actions
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }

@@ -1,44 +1,35 @@
 login_google:
   get:
-    tags:
-      - Auth
+    tags: [Auth]
     summary: Initiate Google OAuth2 Login
-    description: Redirects user to Google OAuth2 consent screen and sets security CSRF state cookies.
+    description: Redirects user to Google OAuth2 consent screen and sets security CSRF state & PKCE cookies.
     responses:
       '302':
         description: Redirect to Google OAuth consent page
 
 callback_google:
   get:
-    tags:
-      - Auth
+    tags: [Auth]
     summary: Google OAuth2 Callback
-    description: Handles redirect callback from Google, verifies state, fetches profile, and redirects to frontend with an OAuth handoff code.
     parameters:
       - name: code
         in: query
         required: true
-        description: OAuth authorization code returned by Google
-        schema:
-          type: string
+        schema: { type: string }
       - name: state
         in: query
         required: true
-        description: CSRF verification state token
-        schema:
-          type: string
+        schema: { type: string }
     responses:
       '302':
-        description: Redirects to FRONTEND_OAUTH_CALLBACK_URL with oauth_code parameter
+        description: Redirects to FRONTEND_OAUTH_CALLBACK_URL with oauth_code
       '400':
         $ref: '../components/responses.yaml#/BadRequest'
 
 google_exchange:
   post:
-    tags:
-      - Auth
+    tags: [Auth]
     summary: Exchange OAuth Handoff Code for JWT Tokens
-    description: Exchanging single-use OAuth handoff code received on frontend redirect to obtain user profile and JWT access/refresh tokens.
     requestBody:
       required: true
       content:
@@ -52,36 +43,15 @@ google_exchange:
         description: Google login successful
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: true
-              message: "Google login successful"
-              data:
-                user:
-                  id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-                  role: "BUYER"
-                  name: "Jane Doe"
-                  email: "jane.doe@gmail.com"
-                  user_name: "janedoe_4412"
-                  is_active: true
-                  created_at: "2026-09-04T12:00:00Z"
-                  updated_at: "2026-09-04T12:00:00Z"
-                  avatar_url: "https://lh3.googleusercontent.com/..."
-                tokens:
-                  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                  refresh_token: "a1b2c3d4e5f6..."
-                  access_token_expires_at: "2026-09-04T13:00:00Z"
-                  refresh_token_expires_at: "2026-09-11T12:00:00Z"
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
       '400':
         $ref: '../components/responses.yaml#/BadRequest'
 
 register:
   post:
-    tags:
-      - Auth
-    summary: Register User with Email and Password
-    description: Creates a new user account with hashed password and returns access/refresh JWT tokens.
+    tags: [Auth]
+    summary: Register User (Always BUYER)
+    description: Creates a new BUYER account with hashed password and returns JWT tokens. Users can later apply to become artists via POST /artist/apply.
     requestBody:
       required: true
       content:
@@ -97,35 +67,14 @@ register:
         description: Account created successfully
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: true
-              message: "Account Created Successfully"
-              data:
-                user:
-                  id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-                  role: "BUYER"
-                  name: "John Doe"
-                  email: "john.doe@example.com"
-                  user_name: "johndoe_9812"
-                  is_active: true
-                  created_at: "2026-09-04T12:00:00Z"
-                  updated_at: "2026-09-04T12:00:00Z"
-                tokens:
-                  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                  refresh_token: "b2c3d4e5f6a1..."
-                  access_token_expires_at: "2026-09-04T13:00:00Z"
-                  refresh_token_expires_at: "2026-09-11T12:00:00Z"
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
       '400':
         $ref: '../components/responses.yaml#/BadRequest'
 
 login:
   post:
-    tags:
-      - Auth
-    summary: Login User with Email and Password
-    description: Authenticates existing user with email and password credentials.
+    tags: [Auth]
+    summary: Login with Email and Password
     requestBody:
       required: true
       content:
@@ -140,25 +89,156 @@ login:
         description: Logged in successfully
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: true
-              message: "Logged In Successfully"
-              data:
-                user:
-                  id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-                  role: "ARTIST"
-                  name: "John Doe"
-                  email: "john.doe@example.com"
-                  user_name: "johndoe_9812"
-                  is_active: true
-                  created_at: "2026-09-04T12:00:00Z"
-                  updated_at: "2026-09-04T12:00:00Z"
-                tokens:
-                  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                  refresh_token: "c3d4e5f6a1b2..."
-                  access_token_expires_at: "2026-09-04T13:00:00Z"
-                  refresh_token_expires_at: "2026-09-11T12:00:00Z"
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+
+refresh:
+  post:
+    tags: [Auth]
+    summary: Rotate Refresh Token
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [refresh_token]
+            properties:
+              refresh_token: { type: string }
+    responses:
+      '200':
+        description: Fresh access and refresh token pair issued
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+
+logout:
+  post:
+    tags: [Auth]
+    summary: Logout Current Session
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [refresh_token]
+            properties:
+              refresh_token: { type: string }
+    responses:
+      '200':
+        description: Refresh token revoked
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+
+logout_all:
+  post:
+    tags: [Auth]
+    summary: Revoke All User Sessions
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: All active refresh tokens revoked
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+
+me:
+  get:
+    tags: [Auth]
+    summary: Get Current User Profile
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: Current user (and artist_profile if present)
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+  patch:
+    tags: [Auth]
+    summary: Update Current User Profile
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              name: { type: string }
+              avatar_url: { type: string }
+              phone_number: { type: string }
+              location: { type: string }
+    responses:
+      '200':
+        description: Profile updated
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+
+password_change:
+  post:
+    tags: [Auth]
+    summary: Change Password
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [new_password]
+            properties:
+              current_password: { type: string }
+              new_password: { type: string, minLength: 6 }
+    responses:
+      '200':
+        description: Password updated
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+
+email_verify:
+  post:
+    tags: [Auth]
+    summary: Verify Email Address
+    description: Validates a signed JWT with purpose=email_verify and sets email_verified_at. Outbound SMTP dispatch is pluggable later.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [token]
+            properties:
+              token: { type: string }
+    responses:
+      '200':
+        description: Email verified
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
       '400':
         $ref: '../components/responses.yaml#/BadRequest'

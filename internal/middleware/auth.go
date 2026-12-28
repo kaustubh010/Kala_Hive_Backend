@@ -1,12 +1,12 @@
 package middleware
 
 import (
-	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/auth"
+	"github.com/kaustubh010/Kala_Hive_Backend/internal/response"
 )
 
 const (
@@ -23,50 +23,36 @@ func RequireAuth(jwtManager *auth.JWTManager) gin.HandlerFunc {
 		header := ctx.GetHeader("Authorization")
 
 		if !strings.HasPrefix(header, "Bearer ") {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"status":  "error",
-				"message": "missing bearer token",
-			})
+			response.Error(ctx, response.Unauthorized("missing bearer token in Authorization header"))
+			ctx.Abort()
 			return
 		}
 
-		token := strings.TrimSpace(
-			strings.TrimPrefix(header, "Bearer "),
-		)
-
+		token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		if token == "" {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"status":  "error",
-				"message": "missing bearer token",
-			})
+			response.Error(ctx, response.Unauthorized("bearer token is empty"))
+			ctx.Abort()
 			return
 		}
 
 		claims, err := jwtManager.Parse(token)
 		if err != nil {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"status":  "error",
-				"message": "invalid bearer token",
-			})
+			response.Error(ctx, response.Unauthorized("invalid or expired bearer token: "+err.Error()))
+			ctx.Abort()
 			return
 		}
 
 		userID, err := uuid.Parse(claims.Subject)
 		if err != nil {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"status":  "error",
-				"message": "invalid token subject",
-			})
+			response.Error(ctx, response.Unauthorized("invalid token subject UUID"))
+			ctx.Abort()
 			return
 		}
 
-		subject := Subject{
+		ctx.Set(SubjectKey, Subject{
 			ID:   userID,
 			Role: claims.Role,
-		}
-
-		ctx.Set(SubjectKey, subject)
-
+		})
 		ctx.Next()
 	}
 }
@@ -74,21 +60,16 @@ func RequireAuth(jwtManager *auth.JWTManager) gin.HandlerFunc {
 func RequireRole(allowedRoles ...string) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		value, exists := ctx.Get(SubjectKey)
-
 		if !exists {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"status":  "error",
-				"message": "authentication required",
-			})
+			response.Error(ctx, response.Unauthorized("authentication required"))
+			ctx.Abort()
 			return
 		}
 
 		subject, ok := value.(Subject)
 		if !ok {
-			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-				"status":  "error",
-				"message": "invalid authentication context",
-			})
+			response.Error(ctx, response.Unauthorized("invalid authentication context"))
+			ctx.Abort()
 			return
 		}
 
@@ -99,10 +80,8 @@ func RequireRole(allowedRoles ...string) gin.HandlerFunc {
 			}
 		}
 
-		ctx.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-			"status":  "error",
-			"message": "insufficient permissions",
-		})
+		response.Error(ctx, response.Forbidden("insufficient permissions: requires role "+strings.Join(allowedRoles, " or ")))
+		ctx.Abort()
 	}
 }
 
@@ -111,7 +90,6 @@ func CurrentSubject(ctx *gin.Context) (Subject, bool) {
 	if !exists {
 		return Subject{}, false
 	}
-
 	subject, ok := value.(Subject)
 	return subject, ok
 }

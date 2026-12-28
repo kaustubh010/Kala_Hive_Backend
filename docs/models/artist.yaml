@@ -1,0 +1,175 @@
+VerificationStatus:
+  type: string
+  enum:
+    - unverified
+    - pending
+    - approved
+    - rejected
+  example: "pending"
+
+ArtistProfile:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    user_id:
+      type: string
+      format: uuid
+    verification_status:
+      $ref: '#/VerificationStatus'
+    verified_at:
+      type: string
+      format: date-time
+      nullable: true
+    verified_by:
+      type: string
+      format: uuid
+      nullable: true
+    rejection_reason:
+      type: string
+      nullable: true
+    bio:
+      type: string
+      nullable: true
+    cover_image_url:
+      type: string
+      nullable: true
+    instagram_handle:
+      type: string
+      nullable: true
+    youtube_handle:
+      type: string
+      nullable: true
+    website_url:
+      type: string
+      nullable: true
+    portfolio_tags:
+      type: array
+      items:
+        type: string
+    total_sales:
+      type: integer
+    average_rating:
+      type: number
+      nullable: true
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+ArtistApplyRequest:
+  type: object
+  properties:
+    bio:
+      type: string
+      example: "Contemporary oil painter specializing in landscapes."
+    cover_image_url:
+      type: string
+      example: "http://localhost:8080/uploads/BUYER/cover.jpg"
+    instagram_handle:
+      type: string
+      example: "kala.studio"
+    youtube_handle:
+      type: string
+      example: "@kalastudio"
+    website_url:
+      type: string
+      example: "https://kalastudio.in"
+    portfolio_tags:
+      type: array
+      items:
+        type: string
+      example: ["oil", "landscape"]
+    sample_artwork_urls:
+      type: array
+      items:
+        type: string
+      example: ["http://localhost:8080/uploads/BUYER/sample1.jpg"]
+
+ArtistProfileUpdateRequest:
+  type: object
+  properties:
+    bio:
+      type: string
+    cover_image_url:
+      type: string
+    instagram_handle:
+      type: string
+    youtube_handle:
+      type: string
+    website_url:
+      type: string
+    portfolio_tags:
+      type: array
+      items:
+        type: string
+
+ArtistVerificationRequest:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    artist_id:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum: [pending, approved, rejected]
+    sample_artwork_urls:
+      type: array
+      items:
+        type: string
+    admin_notes:
+      type: string
+      nullable: true
+    reviewed_by:
+      type: string
+      format: uuid
+      nullable: true
+    reviewed_at:
+      type: string
+      format: date-time
+      nullable: true
+    created_at:
+      type: string
+      format: date-time
+
+CreateVerificationRequestBody:
+  type: object
+  required:
+    - sample_artwork_urls
+  properties:
+    sample_artwork_urls:
+      type: array
+      items:
+        type: string
+      example: ["https://example.com/sample1.jpg"]
+
+AdminAction:
+  type: object
+  properties:
+    id:
+      type: string
+      format: uuid
+    admin_id:
+      type: string
+      format: uuid
+    action_type:
+      type: string
+      example: "artist_approved"
+    entity_type:
+      type: string
+      example: "artist"
+    entity_id:
+      type: string
+      format: uuid
+    metadata:
+      type: object
+      nullable: true
+    created_at:
+      type: string
+      format: date-time

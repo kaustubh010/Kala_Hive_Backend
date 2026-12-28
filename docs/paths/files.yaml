@@ -1,0 +1,34 @@
+upload:
+  post:
+    tags: [Files]
+    summary: Upload File/Image (Any Authenticated User)
+    description: Uploads a binary file to server storage and returns its metadata and public URL. Available to any authenticated user (`BUYER`, `ARTIST`, or `ADMIN`) — e.g., a buyer uploading sample artworks before calling `POST /artist/apply`.
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+                description: Binary file to upload (non-empty, within MAX_UPLOAD_MB)
+    responses:
+      '201':
+        description: File uploaded successfully
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '413':
+        description: File exceeds maximum allowed upload size
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }

@@ -21,3 +21,5 @@ health:
                 database:
                   type: string
                   example: "connected"
+      '503':
+        description: Database is unreachable

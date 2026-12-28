@@ -11,7 +11,8 @@ import (
 )
 
 type Claims struct {
-	Role string `json:"role"`
+	Role    string `json:"role,omitempty"`
+	Purpose string `json:"purpose,omitempty"`
 	jwt.RegisteredClaims
 }
 

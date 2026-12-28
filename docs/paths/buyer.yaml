@@ -1,15 +1,222 @@
-buyer_placeholder:
+favorites:
   get:
-    tags:
-      - Buyer
-    summary: Buyer Module Placeholder
-    description: Buyer endpoints (browse artworks, place orders, cart management) are under development. (Requires BUYER role)
-    security:
-      - BearerAuth: []
+    tags: [Buyer]
+    summary: List Buyer Favorites
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
     responses:
-      '200':
-        description: Placeholder response
-        content:
-          application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
+      '200': { description: Paginated favorites, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+favorite_by_artwork:
+  post:
+    tags: [Buyer]
+    summary: Add Artwork to Favorites
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: artwork_id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '201': { description: Added to favorites, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+      '409': { description: Already in favorites }
+  delete:
+    tags: [Buyer]
+    summary: Remove Artwork from Favorites
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: artwork_id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Removed from favorites, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+      '404': { $ref: '../components/responses.yaml#/NotFound' }
+
+cart:
+  get:
+    tags: [Buyer]
+    summary: Get Buyer Cart
+    security: [{ BearerAuth: [] }]
+    responses:
+      '200': { description: Current cart with availability flags and subtotal, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+cart_items:
+  post:
+    tags: [Buyer]
+    summary: Add Item to Cart
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [artwork_id, quantity]
+            properties:
+              artwork_id: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, default: 1 }
+    responses:
+      '200': { description: Updated cart, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+cart_item_by_artwork:
+  patch:
+    tags: [Buyer]
+    summary: Update Cart Item Quantity
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: artwork_id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [quantity]
+            properties:
+              quantity: { type: integer, minimum: 1 }
+    responses:
+      '200': { description: Updated cart, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  delete:
+    tags: [Buyer]
+    summary: Remove Item from Cart
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: artwork_id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Updated cart, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+addresses:
+  get:
+    tags: [Buyer]
+    summary: List Saved Addresses
+    security: [{ BearerAuth: [] }]
+    responses:
+      '200': { description: Saved addresses, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  post:
+    tags: [Buyer]
+    summary: Add Saved Address
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [full_name, phone, address_line, city, state, pincode]
+            properties:
+              label: { type: string, example: "Home" }
+              full_name: { type: string }
+              phone: { type: string }
+              address_line: { type: string }
+              city: { type: string }
+              state: { type: string }
+              pincode: { type: string }
+              country: { type: string, default: "India" }
+              is_default: { type: boolean, default: false }
+    responses:
+      '201': { description: Address saved, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+address_by_id:
+  put:
+    tags: [Buyer]
+    summary: Update Saved Address
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { type: object }
+    responses:
+      '200': { description: Address updated, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  delete:
+    tags: [Buyer]
+    summary: Delete Saved Address
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Address deleted, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+coupons_validate:
+  post:
+    tags: [Buyer]
+    summary: Validate Coupon Against Current Cart
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string, example: "WELCOME10" }
+    responses:
+      '200': { description: Coupon discount breakdown, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+orders:
+  post:
+    tags: [Buyer]
+    summary: Place Order from Cart
+    description: Atomically snapshots shipping address & items, marks artworks SOLD (preventing double-sell), applies optional coupon, creates order_status_history, and clears cart.
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              address_id: { type: string, format: uuid }
+              shipping:
+                type: object
+                properties:
+                  full_name: { type: string }
+                  phone: { type: string }
+                  address_line: { type: string }
+                  city: { type: string }
+                  state: { type: string }
+                  pincode: { type: string }
+                  country: { type: string }
+              coupon_code: { type: string }
+    responses:
+      '201': { description: Order placed, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+      '409': { description: Artwork already purchased }
+  get:
+    tags: [Buyer]
+    summary: List Buyer Order History
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: status, in: query, schema: { type: string, enum: [placed, preparing, shipped, delivered, completed, cancelled] } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Paginated orders, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+order_by_id:
+  get:
+    tags: [Buyer]
+    summary: Get Buyer Order Detail
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Order detail with items and status history, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+order_cancel:
+  post:
+    tags: [Buyer]
+    summary: Cancel Buyer Order
+    description: Allowed when order status is placed or preparing. Restores artworks to PUBLISHED and decrements coupon usage.
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              reason: { type: string }
+    responses:
+      '200': { description: Order cancelled, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }

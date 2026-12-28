@@ -7,7 +7,13 @@ import (
 	"github.com/kaustubh010/Kala_Hive_Backend/internal/middleware"
 )
 
-func RegisterAdminRoutes(rg *gin.RouterGroup, adminHandler *handlers.AdminHandler, jwtManager *auth.JWTManager) {
+func RegisterAdminRoutes(
+	rg *gin.RouterGroup,
+	adminHandler *handlers.AdminHandler,
+	collectionHandler *handlers.CollectionHandler,
+	commerceHandler *handlers.CommerceHandler,
+	jwtManager *auth.JWTManager,
+) {
 	admin := rg.Group("/admin")
 	admin.Use(middleware.RequireAuth(jwtManager), middleware.RequireRole("ADMIN"))
 	{
@@ -21,6 +27,20 @@ func RegisterAdminRoutes(rg *gin.RouterGroup, adminHandler *handlers.AdminHandle
 
 		admin.GET("/artworks", adminHandler.ListArtworks())
 		admin.PATCH("/artworks/:id/status", adminHandler.UpdateArtworkStatus())
+
+		// Featured Content (Phase 2)
+		admin.GET("/featured", collectionHandler.ListFeaturedAdmin())
+		admin.POST("/featured", collectionHandler.CreateFeatured())
+		admin.PUT("/featured/:id", collectionHandler.UpdateFeatured())
+		admin.DELETE("/featured/:id", collectionHandler.DeleteFeatured())
+
+		// Coupons & Orders (Phase 3)
+		admin.GET("/coupons", commerceHandler.ListCouponsAdmin())
+		admin.POST("/coupons", commerceHandler.CreateCouponAdmin())
+		admin.PATCH("/coupons/:id", commerceHandler.UpdateCouponAdmin())
+
+		admin.GET("/orders", commerceHandler.ListOrdersAdmin())
+		admin.PATCH("/orders/:id/status", commerceHandler.UpdateOrderStatusAdmin())
 
 		admin.GET("/audit-logs", adminHandler.ListAuditLogs())
 	}

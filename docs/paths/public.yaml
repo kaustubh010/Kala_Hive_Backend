@@ -1,0 +1,95 @@
+artworks:
+  get:
+    tags: [Public]
+    summary: Search, Filter & Sort Public Artworks
+    description: Full-text search via Postgres tsvector plus filtering by price range, style, medium, artist, collection, tags (UUID or slug), availability, and featured status.
+    parameters:
+      - { name: q, in: query, schema: { type: string } }
+      - { name: min_price, in: query, schema: { type: integer, format: int64 } }
+      - { name: max_price, in: query, schema: { type: integer, format: int64 } }
+      - { name: style, in: query, schema: { type: string } }
+      - { name: medium, in: query, schema: { type: string } }
+      - { name: artist_id, in: query, schema: { type: string, format: uuid } }
+      - { name: artist, in: query, description: Artist username, schema: { type: string } }
+      - { name: collection, in: query, description: Collection slug, schema: { type: string } }
+      - { name: tags, in: query, description: Comma-separated tag slugs or UUIDs, schema: { type: string } }
+      - { name: availability, in: query, schema: { type: string, enum: [available, published, sold, all] } }
+      - { name: featured, in: query, schema: { type: boolean } }
+      - { name: sort, in: query, schema: { type: string, enum: [price_asc, price_desc, newest, popularity, recently_added] } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200':
+        description: Paginated artwork results
+        content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } }
+      '400': { $ref: '../components/responses.yaml#/BadRequest' }
+
+artwork_by_slug:
+  get:
+    tags: [Public]
+    summary: Get Public Artwork by Slug
+    description: Returns published/sold artwork details and increments view_count.
+    parameters:
+      - { name: slug, in: path, required: true, schema: { type: string } }
+    responses:
+      '200': { description: Artwork detail, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+      '404': { $ref: '../components/responses.yaml#/NotFound' }
+
+tags:
+  get:
+    tags: [Public]
+    summary: List Public Tags
+    parameters:
+      - { name: category, in: query, schema: { type: string, enum: [style, medium, theme, other] } }
+    responses:
+      '200': { description: List of tags, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+artists:
+  get:
+    tags: [Public]
+    summary: Browse Verified Artists
+    parameters:
+      - { name: q, in: query, schema: { type: string } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Paginated list of verified artists, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+artist_portfolio:
+  get:
+    tags: [Public]
+    summary: Get Public Artist Portfolio
+    parameters:
+      - { name: user_name, in: path, required: true, schema: { type: string } }
+    responses:
+      '200': { description: Public artist portfolio with artworks and collections, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+      '404': { $ref: '../components/responses.yaml#/NotFound' }
+
+collections:
+  get:
+    tags: [Public]
+    summary: Browse Public Collections
+    parameters:
+      - { name: q, in: query, schema: { type: string } }
+      - { name: artist_id, in: query, schema: { type: string, format: uuid } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Paginated public collections, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+collection_by_slug:
+  get:
+    tags: [Public]
+    summary: Get Public Collection by Slug
+    parameters:
+      - { name: slug, in: path, required: true, schema: { type: string } }
+    responses:
+      '200': { description: Collection detail with ordered published artworks, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+      '404': { $ref: '../components/responses.yaml#/NotFound' }
+
+featured:
+  get:
+    tags: [Public]
+    summary: Get Active Featured Artists & Artworks
+    responses:
+      '200': { description: Active scheduled featured items ordered by position, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }

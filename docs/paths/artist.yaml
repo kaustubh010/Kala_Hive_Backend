@@ -315,3 +315,139 @@ tags:
             schema: { $ref: '../models/envelope.yaml#/Envelope' }
       '409':
         description: Tag name or slug already exists
+
+collections:
+  post:
+    tags: [Artist]
+    summary: Create Artwork Collection
+    security: [{ BearerAuth: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name]
+            properties:
+              name: { type: string }
+              description: { type: string }
+              cover_image_url: { type: string }
+              is_public: { type: boolean, default: true }
+    responses:
+      '201': { description: Collection created, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  get:
+    tags: [Artist]
+    summary: List Own Collections
+    security: [{ BearerAuth: [] }]
+    responses:
+      '200': { description: Artist collections, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+collection_by_id:
+  get:
+    tags: [Artist]
+    summary: Get Own Collection Detail
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Collection with ordered artworks, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  put:
+    tags: [Artist]
+    summary: Update Own Collection
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { type: object }
+    responses:
+      '200': { description: Collection updated, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+  delete:
+    tags: [Artist]
+    summary: Delete Own Collection
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Collection deleted, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+collection_artworks:
+  post:
+    tags: [Artist]
+    summary: Add or Reorder Artworks in Collection
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [artworks]
+            properties:
+              artworks:
+                type: array
+                items:
+                  type: object
+                  required: [artwork_id]
+                  properties:
+                    artwork_id: { type: string, format: uuid }
+                    display_order: { type: integer }
+    responses:
+      '200': { description: Collection artworks updated, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+collection_artwork_by_id:
+  delete:
+    tags: [Artist]
+    summary: Remove Artwork from Collection
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: artwork_id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Artwork removed, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+orders:
+  get:
+    tags: [Artist]
+    summary: List Orders Containing Artist's Artworks
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: status, in: query, schema: { type: string, enum: [placed, preparing, shipped, delivered, completed, cancelled] } }
+      - { name: page, in: query, schema: { type: integer, default: 1 } }
+      - { name: limit, in: query, schema: { type: integer, default: 20 } }
+    responses:
+      '200': { description: Paginated orders, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+order_by_id:
+  get:
+    tags: [Artist]
+    summary: Get Artist Order Detail
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200': { description: Order detail, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }
+
+order_status:
+  patch:
+    tags: [Artist]
+    summary: Mark Order as Preparing
+    security: [{ BearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: { type: string, enum: [preparing] }
+              note: { type: string }
+    responses:
+      '200': { description: Order status updated, content: { application/json: { schema: { $ref: '../models/envelope.yaml#/Envelope' } } } }

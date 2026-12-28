@@ -42,24 +42,30 @@ func main() {
 	authService := services.NewAuthService(pool, cfg, jwtManager)
 	artistService := services.NewArtistService(pool, authService)
 	adminService := services.NewAdminService(pool)
+	collectionService := services.NewCollectionService(pool)
+	commerceService := services.NewCommerceService(pool)
 	fileService := services.NewFileService(store, fileRepo)
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(authService, oauthConfig, cfg)
 	artistHandler := handlers.NewArtistHandler(artistService, pool)
 	adminHandler := handlers.NewAdminHandler(adminService)
+	collectionHandler := handlers.NewCollectionHandler(collectionService, pool)
+	commerceHandler := handlers.NewCommerceHandler(commerceService)
 	fileHandler := handlers.NewFileHandler(fileService)
 
 	// Setup Router and Route Groups
 	router := gin.Default()
 	routes.Setup(router, routes.RouterDependencies{
-		Config:        cfg,
-		Pool:          pool,
-		JWTManager:    jwtManager,
-		AuthHandler:   authHandler,
-		ArtistHandler: artistHandler,
-		AdminHandler:  adminHandler,
-		FileHandler:   fileHandler,
+		Config:            cfg,
+		Pool:              pool,
+		JWTManager:        jwtManager,
+		AuthHandler:       authHandler,
+		ArtistHandler:     artistHandler,
+		AdminHandler:      adminHandler,
+		CollectionHandler: collectionHandler,
+		CommerceHandler:   commerceHandler,
+		FileHandler:       fileHandler,
 	})
 
 	log.Printf("Server running on port %s", cfg.Port)

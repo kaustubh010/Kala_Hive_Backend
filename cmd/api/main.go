@@ -40,21 +40,25 @@ func main() {
 
 	// Services
 	authService := services.NewAuthService(pool, cfg, jwtManager)
-	artistService := services.NewArtistService(pool)
+	artistService := services.NewArtistService(pool, authService)
+	adminService := services.NewAdminService(pool)
 	fileService := services.NewFileService(store, fileRepo)
 
 	// Handlers
 	authHandler := handlers.NewAuthHandler(authService, oauthConfig, cfg)
 	artistHandler := handlers.NewArtistHandler(artistService, pool)
+	adminHandler := handlers.NewAdminHandler(adminService)
 	fileHandler := handlers.NewFileHandler(fileService)
 
 	// Setup Router and Route Groups
 	router := gin.Default()
 	routes.Setup(router, routes.RouterDependencies{
 		Config:        cfg,
+		Pool:          pool,
 		JWTManager:    jwtManager,
 		AuthHandler:   authHandler,
 		ArtistHandler: artistHandler,
+		AdminHandler:  adminHandler,
 		FileHandler:   fileHandler,
 	})
 

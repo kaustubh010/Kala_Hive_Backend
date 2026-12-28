@@ -1,9 +1,148 @@
-artworks:
+apply:
   post:
-    tags:
-      - Artist
+    tags: [Artist]
+    summary: Apply to Become an Artist (BUYER only)
+    description: Upgrades the authenticated BUYER to ARTIST, creates artist_profiles (and an initial pending verification request if sample_artwork_urls are supplied), and returns a fresh JWT token pair with role=ARTIST.
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: '../models/artist.yaml#/ArtistApplyRequest'
+    responses:
+      '201':
+        description: Artist application submitted
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '409':
+        description: Artist profile already exists
+
+profile:
+  get:
+    tags: [Artist]
+    summary: Get Own Artist Profile
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: Artist profile
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+  put:
+    tags: [Artist]
+    summary: Update Own Artist Profile
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../models/artist.yaml#/ArtistProfileUpdateRequest'
+    responses:
+      '200':
+        description: Artist profile updated
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+verification_requests:
+  get:
+    tags: [Artist]
+    summary: List Own Verification Requests
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: Verification request history
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+  post:
+    tags: [Artist]
+    summary: Submit Verification Request
+    security:
+      - BearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../models/artist.yaml#/CreateVerificationRequestBody'
+    responses:
+      '201':
+        description: Verification request created
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '409':
+        description: Pending request already exists
+
+verification_request_by_id:
+  get:
+    tags: [Artist]
+    summary: Get Single Verification Request
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    responses:
+      '200':
+        description: Verification request details
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+
+dashboard:
+  get:
+    tags: [Artist]
+    summary: Get Artist Dashboard Summary
+    security:
+      - BearerAuth: []
+    responses:
+      '200':
+        description: Artwork counts, views, favorites, sales, and verification status (pending_orders returns 0 until Phase 3)
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+
+artworks:
+  get:
+    tags: [Artist]
+    summary: List Own Artworks
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: status
+        in: query
+        schema: { type: string, enum: [DRAFT, PUBLISHED, SOLD, ARCHIVED] }
+      - name: page
+        in: query
+        schema: { type: integer, default: 1 }
+      - name: limit
+        in: query
+        schema: { type: integer, default: 20 }
+    responses:
+      '200':
+        description: Paginated list of artist's artworks
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+  post:
+    tags: [Artist]
     summary: Create New Artwork
-    description: Creates a new artwork record linking uploaded image files and tag IDs. (Requires ARTIST role)
+    description: Creates a new artwork (defaults to DRAFT). Setting status=PUBLISHED requires artist verification_status=approved.
     security:
       - BearerAuth: []
     requestBody:
@@ -15,7 +154,11 @@ artworks:
           example:
             title: "Sunset Canvas"
             description: "Original oil painting depicting a vivid mountain sunset."
-            price: 25000
+            price: 250000
+            currency: "INR"
+            medium: "Oil on canvas"
+            style: "Impressionism"
+            status: "DRAFT"
             tags: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
             images: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
     responses:
@@ -23,35 +166,7 @@ artworks:
         description: Artwork Created Successfully
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: true
-              message: "Artwork Created Successfully"
-              data:
-                id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-                artist_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-                title: "Sunset Canvas"
-                slug: "sunset-canvas-a1b2"
-                description: "Original oil painting depicting a vivid mountain sunset."
-                price: 25000
-                status: "DRAFT"
-                is_featured: false
-                views: 0
-                favorite: 0
-                created_at: "2026-09-04T12:00:00Z"
-                updated_at: "2026-09-04T12:00:00Z"
-                tags:
-                  - id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                    Name: "Oil Painting"
-                    created_at: "2026-09-04T12:00:00Z"
-                    updated_at: "2026-09-04T12:00:00Z"
-                images:
-                  - id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
-                    image_url: "http://localhost:8080/uploads/artists/7c9e.../sunset.jpg"
-                    file_id: "e8a91234-5717-4562-b3fc-2c963f66afa6"
-                    is_primary: true
-                    display_order: 1
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
       '400':
         $ref: '../components/responses.yaml#/BadRequest'
       '401':
@@ -60,145 +175,127 @@ artworks:
         $ref: '../components/responses.yaml#/Forbidden'
 
 artwork_by_id:
-  put:
-    tags:
-      - Artist
-    summary: Update Artwork Details
-    description: Updates an existing artwork record. (Currently in development - 501 Not Implemented)
+  get:
+    tags: [Artist]
+    summary: Get Own Artwork Details
     security:
       - BearerAuth: []
     parameters:
       - name: id
         in: path
         required: true
-        description: Unique Artwork UUID
-        schema:
-          type: string
-          format: uuid
+        schema: { type: string, format: uuid }
+    responses:
+      '200':
+        description: Artwork detail with tags and images
+        content:
+          application/json:
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+  put:
+    tags: [Artist]
+    summary: Update Artwork Details
+    security:
+      - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
     requestBody:
       required: true
       content:
         application/json:
           schema:
             $ref: '../models/artwork.yaml#/ArtworkUpdateRequest'
-          example:
-            title: "Sunset Canvas — Revised"
-            description: "Original oil painting depicting a vivid mountain sunset."
-            price: 27500
-            tags: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
-            images: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
     responses:
-      '501':
-        description: Update artwork not implemented
+      '200':
+        description: Artwork updated successfully
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: false
-              message: "Update artwork not implemented"
-
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
   delete:
-    tags:
-      - Artist
-    summary: Delete Artwork
-    description: Deletes an artwork record. (Currently in development - 501 Not Implemented)
+    tags: [Artist]
+    summary: Soft-Delete Artwork
     security:
       - BearerAuth: []
     parameters:
       - name: id
         in: path
         required: true
-        description: Unique Artwork UUID
-        schema:
-          type: string
-          format: uuid
+        schema: { type: string, format: uuid }
     responses:
-      '501':
-        description: Delete artwork not implemented
+      '200':
+        description: Artwork soft-deleted
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: false
-              message: "Delete artwork not implemented"
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
 
-upload:
-  post:
-    tags:
-      - Artist
-    summary: Upload File/Image
-    description: Uploads a binary file (e.g. image for artwork) to server storage. (Requires ARTIST role)
+artwork_status:
+  patch:
+    tags: [Artist]
+    summary: Update Artwork Status
+    description: Transitions artwork status. Publishing requires artist verification_status=approved.
     security:
       - BearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
     requestBody:
       required: true
       content:
-        multipart/form-data:
+        application/json:
           schema:
-            type: object
-            required:
-              - file
-            properties:
-              file:
-                type: string
-                format: binary
-                description: Binary image or document file to upload
+            $ref: '../models/artwork.yaml#/ArtworkStatusRequest'
     responses:
-      '201':
-        description: File uploaded successfully
+      '200':
+        description: Artwork status updated
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: true
-              message: "file uploaded"
-              data:
-                id: "e8a91234-5717-4562-b3fc-2c963f66afa6"
-                owner_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-                storage_driver: "local"
-                object_key: "artists/7c9e6679.../sunset.jpg"
-                original_name: "sunset.jpg"
-                content_type: "image/jpeg"
-                size_bytes: 1048576
-                public_url: "http://localhost:8080/uploads/artists/7c9e.../sunset.jpg"
-                created_at: "2026-09-04T12:00:00Z"
-      '400':
-        $ref: '../components/responses.yaml#/BadRequest'
-      '401':
-        $ref: '../components/responses.yaml#/Unauthorized'
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
 
 tags:
   get:
-    tags:
-      - Artist
+    tags: [Artist]
     summary: List All Tags
-    description: Retrieves all available artwork tags in system. (Requires ARTIST role)
     security:
       - BearerAuth: []
+    parameters:
+      - name: category
+        in: query
+        schema: { type: string, enum: [style, medium, theme, other] }
     responses:
       '200':
         description: List of tags
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
             example:
               success: true
               message: "ok"
               data:
                 - id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                  Name: "Oil Painting"
+                  name: "Oil Painting"
+                  slug: "oil-painting"
+                  category: "medium"
                   created_at: "2026-09-04T12:00:00Z"
                   updated_at: "2026-09-04T12:00:00Z"
-
   post:
-    tags:
-      - Artist
+    tags: [Artist]
     summary: Create New Tag
-    description: Creates a new tag for categorizing artworks. (Requires ARTIST role)
     security:
       - BearerAuth: []
     requestBody:
@@ -209,20 +306,12 @@ tags:
             $ref: '../models/tag.yaml#/TagCreateRequest'
           example:
             name: "Oil Painting"
+            category: "medium"
     responses:
       '201':
         description: Tag Created Successfully
         content:
           application/json:
-            schema:
-              $ref: '../models/envelope.yaml#/Envelope'
-            example:
-              success: true
-              message: "Tag Created Successfully"
-              data:
-                id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-                Name: "Oil Painting"
-                created_at: "2026-09-04T12:00:00Z"
-                updated_at: "2026-09-04T12:00:00Z"
-      '400':
-        $ref: '../components/responses.yaml#/BadRequest'
+            schema: { $ref: '../models/envelope.yaml#/Envelope' }
+      '409':
+        description: Tag name or slug already exists

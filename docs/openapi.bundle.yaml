@@ -7,7 +7,7 @@ info:
     ### Features & Instructions:
     - **Authentication**: JWT Bearer authentication is supported.
     - **Automatic Bearer Prefix**: When clicking **Authorize**, enter ONLY your raw JWT token in the Value box. The `Bearer ` prefix is added automatically!
-    - **Instant Execution**: All endpoints have **Try It Out** enabled by default with pre-filled sample values so you can click **Execute** immediately!
+    - **Onboarding Flow**: All new users register as `BUYER` and apply to become artists via `POST /artist/apply`.
   version: 1.0.0
 servers:
   - url: http://localhost:8080
@@ -16,13 +16,15 @@ tags:
   - name: Health
     description: System status and health checks
   - name: Auth
-    description: User registration, password login, and Google OAuth2
+    description: Registration, login, token lifecycle, profile, and Google OAuth2
+  - name: Files
+    description: General authenticated file upload (BUYER, ARTIST, ADMIN)
   - name: Artist
-    description: Artwork management, image uploads, and tag management
+    description: Artist onboarding, profile, verification, dashboard, artworks, and tags
   - name: Buyer
-    description: Buyer endpoints (In development)
+    description: Buyer endpoints (Planned — Phase 3)
   - name: Admin
-    description: Administration and moderation endpoints (In development)
+    description: User management, artist verification review, artwork moderation, and audit logs
 paths:
   /:
     get:
@@ -47,12 +49,14 @@ paths:
                   database:
                     type: string
                     example: connected
+        '503':
+          description: Database is unreachable
   /auth/login/google:
     get:
       tags:
         - Auth
       summary: Initiate Google OAuth2 Login
-      description: Redirects user to Google OAuth2 consent screen and sets security CSRF state cookies.
+      description: Redirects user to Google OAuth2 consent screen and sets security CSRF state & PKCE cookies.
       responses:
         '302':
           description: Redirect to Google OAuth consent page
@@ -61,23 +65,20 @@ paths:
       tags:
         - Auth
       summary: Google OAuth2 Callback
-      description: Handles redirect callback from Google, verifies state, fetches profile, and redirects to frontend with an OAuth handoff code.
       parameters:
         - name: code
           in: query
           required: true
-          description: OAuth authorization code returned by Google
           schema:
             type: string
         - name: state
           in: query
           required: true
-          description: CSRF verification state token
           schema:
             type: string
       responses:
         '302':
-          description: Redirects to FRONTEND_OAUTH_CALLBACK_URL with oauth_code parameter
+          description: Redirects to FRONTEND_OAUTH_CALLBACK_URL with oauth_code
         '400':
           $ref: '#/components/responses/BadRequest'
   /auth/google/exchange:
@@ -85,7 +86,6 @@ paths:
       tags:
         - Auth
       summary: Exchange OAuth Handoff Code for JWT Tokens
-      description: Exchanging single-use OAuth handoff code received on frontend redirect to obtain user profile and JWT access/refresh tokens.
       requestBody:
         required: true
         content:
@@ -101,33 +101,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Envelope'
-              example:
-                success: true
-                message: Google login successful
-                data:
-                  user:
-                    id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-                    role: BUYER
-                    name: Jane Doe
-                    email: jane.doe@gmail.com
-                    user_name: janedoe_4412
-                    is_active: true
-                    created_at: '2026-09-04T12:00:00Z'
-                    updated_at: '2026-09-04T12:00:00Z'
-                    avatar_url: https://lh3.googleusercontent.com/...
-                  tokens:
-                    access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-                    refresh_token: a1b2c3d4e5f6...
-                    access_token_expires_at: '2026-09-04T13:00:00Z'
-                    refresh_token_expires_at: '2026-09-11T12:00:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
   /auth/register:
     post:
       tags:
         - Auth
-      summary: Register User with Email and Password
-      description: Creates a new user account with hashed password and returns access/refresh JWT tokens.
+      summary: Register User (Always BUYER)
+      description: Creates a new BUYER account with hashed password and returns JWT tokens. Users can later apply to become artists via POST /artist/apply.
       requestBody:
         required: true
         content:
@@ -145,32 +126,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Envelope'
-              example:
-                success: true
-                message: Account Created Successfully
-                data:
-                  user:
-                    id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-                    role: BUYER
-                    name: John Doe
-                    email: john.doe@example.com
-                    user_name: johndoe_9812
-                    is_active: true
-                    created_at: '2026-09-04T12:00:00Z'
-                    updated_at: '2026-09-04T12:00:00Z'
-                  tokens:
-                    access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-                    refresh_token: b2c3d4e5f6a1...
-                    access_token_expires_at: '2026-09-04T13:00:00Z'
-                    refresh_token_expires_at: '2026-09-11T12:00:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
   /auth/login:
     post:
       tags:
         - Auth
-      summary: Login User with Email and Password
-      description: Authenticates existing user with email and password credentials.
+      summary: Login with Email and Password
       requestBody:
         required: true
         content:
@@ -187,159 +149,186 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Envelope'
-              example:
-                success: true
-                message: Logged In Successfully
-                data:
-                  user:
-                    id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-                    role: ARTIST
-                    name: John Doe
-                    email: john.doe@example.com
-                    user_name: johndoe_9812
-                    is_active: true
-                    created_at: '2026-09-04T12:00:00Z'
-                    updated_at: '2026-09-04T12:00:00Z'
-                  tokens:
-                    access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-                    refresh_token: c3d4e5f6a1b2...
-                    access_token_expires_at: '2026-09-04T13:00:00Z'
-                    refresh_token_expires_at: '2026-09-11T12:00:00Z'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-  /artist/artworks:
-    post:
-      tags:
-        - Artist
-      summary: Create New Artwork
-      description: Creates a new artwork record linking uploaded image files and tag IDs. (Requires ARTIST role)
-      security:
-        - BearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ArtworkCreateRequest'
-            example:
-              title: Sunset Canvas
-              description: Original oil painting depicting a vivid mountain sunset.
-              price: 25000
-              tags:
-                - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-              images:
-                - e8a91234-5717-4562-b3fc-2c963f66afa6
-      responses:
-        '201':
-          description: Artwork Created Successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Envelope'
-              example:
-                success: true
-                message: Artwork Created Successfully
-                data:
-                  id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
-                  artist_id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-                  title: Sunset Canvas
-                  slug: sunset-canvas-a1b2
-                  description: Original oil painting depicting a vivid mountain sunset.
-                  price: 25000
-                  status: DRAFT
-                  is_featured: false
-                  views: 0
-                  favorite: 0
-                  created_at: '2026-09-04T12:00:00Z'
-                  updated_at: '2026-09-04T12:00:00Z'
-                  tags:
-                    - id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-                      Name: Oil Painting
-                      created_at: '2026-09-04T12:00:00Z'
-                      updated_at: '2026-09-04T12:00:00Z'
-                  images:
-                    - id: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
-                      image_url: http://localhost:8080/uploads/artists/7c9e.../sunset.jpg
-                      file_id: e8a91234-5717-4562-b3fc-2c963f66afa6
-                      is_primary: true
-                      display_order: 1
-        '400':
-          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /artist/artworks/{id}:
-    put:
+  /auth/refresh:
+    post:
       tags:
-        - Artist
-      summary: Update Artwork Details
-      description: Updates an existing artwork record. (Currently in development - 501 Not Implemented)
-      security:
-        - BearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: Unique Artwork UUID
-          schema:
-            type: string
-            format: uuid
+        - Auth
+      summary: Rotate Refresh Token
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ArtworkUpdateRequest'
-            example:
-              title: Sunset Canvas — Revised
-              description: Original oil painting depicting a vivid mountain sunset.
-              price: 27500
-              tags:
-                - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-              images:
-                - e8a91234-5717-4562-b3fc-2c963f66afa6
+              type: object
+              required:
+                - refresh_token
+              properties:
+                refresh_token:
+                  type: string
       responses:
-        '501':
-          description: Update artwork not implemented
+        '200':
+          description: Fresh access and refresh token pair issued
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Envelope'
-              example:
-                success: false
-                message: Update artwork not implemented
-    delete:
-      tags:
-        - Artist
-      summary: Delete Artwork
-      description: Deletes an artwork record. (Currently in development - 501 Not Implemented)
-      security:
-        - BearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: Unique Artwork UUID
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '501':
-          description: Delete artwork not implemented
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Envelope'
-              example:
-                success: false
-                message: Delete artwork not implemented
-  /artist/upload:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
     post:
       tags:
-        - Artist
-      summary: Upload File/Image
-      description: Uploads a binary file (e.g. image for artwork) to server storage. (Requires ARTIST role)
+        - Auth
+      summary: Logout Current Session
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refresh_token
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: Refresh token revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout-all:
+    post:
+      tags:
+        - Auth
+      summary: Revoke All User Sessions
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: All active refresh tokens revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get Current User Profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user (and artist_profile if present)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags:
+        - Auth
+      summary: Update Current User Profile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                avatar_url:
+                  type: string
+                phone_number:
+                  type: string
+                location:
+                  type: string
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/password/change:
+    post:
+      tags:
+        - Auth
+      summary: Change Password
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - new_password
+              properties:
+                current_password:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 6
+      responses:
+        '200':
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/email/verify:
+    post:
+      tags:
+        - Auth
+      summary: Verify Email Address
+      description: Validates a signed JWT with purpose=email_verify and sets email_verified_at. Outbound SMTP dispatch is pluggable later.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /files/upload:
+    post:
+      tags:
+        - Files
+      summary: Upload File/Image (Any Authenticated User)
+      description: Uploads a binary file to server storage and returns its metadata and public URL. Available to any authenticated user (`BUYER`, `ARTIST`, or `ADMIN`) — e.g., a buyer uploading sample artworks before calling `POST /artist/apply`.
       security:
         - BearerAuth: []
       requestBody:
@@ -354,7 +343,7 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: Binary image or document file to upload
+                  description: Binary file to upload (non-empty, within MAX_UPLOAD_MB)
       responses:
         '201':
           description: File uploaded successfully
@@ -362,31 +351,342 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Envelope'
-              example:
-                success: true
-                message: file uploaded
-                data:
-                  id: e8a91234-5717-4562-b3fc-2c963f66afa6
-                  owner_id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-                  storage_driver: local
-                  object_key: artists/7c9e6679.../sunset.jpg
-                  original_name: sunset.jpg
-                  content_type: image/jpeg
-                  size_bytes: 1048576
-                  public_url: http://localhost:8080/uploads/artists/7c9e.../sunset.jpg
-                  created_at: '2026-09-04T12:00:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: File exceeds maximum allowed upload size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/apply:
+    post:
+      tags:
+        - Artist
+      summary: Apply to Become an Artist (BUYER only)
+      description: Upgrades the authenticated BUYER to ARTIST, creates artist_profiles (and an initial pending verification request if sample_artwork_urls are supplied), and returns a fresh JWT token pair with role=ARTIST.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtistApplyRequest'
+      responses:
+        '201':
+          description: Artist application submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '409':
+          description: Artist profile already exists
+  /artist/profile:
+    get:
+      tags:
+        - Artist
+      summary: Get Own Artist Profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Artist profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Artist
+      summary: Update Own Artist Profile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtistProfileUpdateRequest'
+      responses:
+        '200':
+          description: Artist profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/verification-requests:
+    get:
+      tags:
+        - Artist
+      summary: List Own Verification Requests
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Verification request history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    post:
+      tags:
+        - Artist
+      summary: Submit Verification Request
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVerificationRequestBody'
+      responses:
+        '201':
+          description: Verification request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '409':
+          description: Pending request already exists
+  /artist/verification-requests/{id}:
+    get:
+      tags:
+        - Artist
+      summary: Get Single Verification Request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Verification request details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /artist/dashboard:
+    get:
+      tags:
+        - Artist
+      summary: Get Artist Dashboard Summary
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Artwork counts, views, favorites, sales, and verification status (pending_orders returns 0 until Phase 3)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /artist/artworks:
+    get:
+      tags:
+        - Artist
+      summary: List Own Artworks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - SOLD
+              - ARCHIVED
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of artist's artworks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+    post:
+      tags:
+        - Artist
+      summary: Create New Artwork
+      description: Creates a new artwork (defaults to DRAFT). Setting status=PUBLISHED requires artist verification_status=approved.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtworkCreateRequest'
+            example:
+              title: Sunset Canvas
+              description: Original oil painting depicting a vivid mountain sunset.
+              price: 250000
+              currency: INR
+              medium: Oil on canvas
+              style: Impressionism
+              status: DRAFT
+              tags:
+                - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+              images:
+                - e8a91234-5717-4562-b3fc-2c963f66afa6
+      responses:
+        '201':
+          description: Artwork Created Successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /artist/artworks/{id}:
+    get:
+      tags:
+        - Artist
+      summary: Get Own Artwork Details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Artwork detail with tags and images
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Artist
+      summary: Update Artwork Details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtworkUpdateRequest'
+      responses:
+        '200':
+          description: Artwork updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Artist
+      summary: Soft-Delete Artwork
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Artwork soft-deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /artist/artworks/{id}/status:
+    patch:
+      tags:
+        - Artist
+      summary: Update Artwork Status
+      description: Transitions artwork status. Publishing requires artist verification_status=approved.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtworkStatusRequest'
+      responses:
+        '200':
+          description: Artwork status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /artist/tags:
     get:
       tags:
         - Artist
       summary: List All Tags
-      description: Retrieves all available artwork tags in system. (Requires ARTIST role)
       security:
         - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum:
+              - style
+              - medium
+              - theme
+              - other
       responses:
         '200':
           description: List of tags
@@ -399,14 +699,15 @@ paths:
                 message: ok
                 data:
                   - id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-                    Name: Oil Painting
+                    name: Oil Painting
+                    slug: oil-painting
+                    category: medium
                     created_at: '2026-09-04T12:00:00Z'
                     updated_at: '2026-09-04T12:00:00Z'
     post:
       tags:
         - Artist
       summary: Create New Tag
-      description: Creates a new tag for categorizing artworks. (Requires ARTIST role)
       security:
         - BearerAuth: []
       requestBody:
@@ -417,6 +718,7 @@ paths:
               $ref: '#/components/schemas/TagCreateRequest'
             example:
               name: Oil Painting
+              category: medium
       responses:
         '201':
           description: Tag Created Successfully
@@ -424,16 +726,311 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Envelope'
-              example:
-                success: true
-                message: Tag Created Successfully
-                data:
-                  id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-                  Name: Oil Painting
-                  created_at: '2026-09-04T12:00:00Z'
-                  updated_at: '2026-09-04T12:00:00Z'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Tag name or slug already exists
+  /admin/users:
+    get:
+      tags:
+        - Admin
+      summary: List Users
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum:
+              - BUYER
+              - ARTIST
+              - ADMIN
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/users/{id}:
+    get:
+      tags:
+        - Admin
+      summary: Get User Details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/users/{id}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Enable or Disable User Account
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - is_active
+              properties:
+                is_active:
+                  type: boolean
+      responses:
+        '200':
+          description: User status updated and logged to admin_actions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/verification-requests:
+    get:
+      tags:
+        - Admin
+      summary: List Artist Verification Requests
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - approved
+              - rejected
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of verification requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/verification-requests/{id}:
+    get:
+      tags:
+        - Admin
+      summary: Get Verification Request Details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Verification request details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/verification-requests/{id}/review:
+    patch:
+      tags:
+        - Admin
+      summary: Approve or Reject Artist Verification Request
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - approved
+                    - rejected
+                admin_notes:
+                  type: string
+      responses:
+        '200':
+          description: Verification request reviewed, artist profile updated, and action logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/artworks:
+    get:
+      tags:
+        - Admin
+      summary: List All Artworks for Moderation
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - SOLD
+              - ARCHIVED
+        - name: artist_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of artworks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/artworks/{id}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Moderate Artwork Status
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - DRAFT
+                    - PUBLISHED
+                    - SOLD
+                    - ARCHIVED
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Artwork status updated and logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+  /admin/audit-logs:
+    get:
+      tags:
+        - Admin
+      summary: List Admin Audit Logs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: admin_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: entity_type
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated list of admin_actions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
 components:
   securitySchemes:
     BearerAuth:
@@ -541,26 +1138,25 @@ components:
           type: string
           format: uuid
           example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-          default: 7c9e6679-7425-40de-944b-e07fc1f90ae7
         role:
           $ref: '#/components/schemas/UserRole'
         name:
           type: string
           example: Jane Doe
-          default: Jane Doe
         email:
           type: string
           format: email
           example: jane.doe@example.com
-          default: jane.doe@example.com
         user_name:
           type: string
           example: janedoe_8921
-          default: janedoe_8921
         is_active:
           type: boolean
           example: true
-          default: true
+        email_verified_at:
+          type: string
+          format: date-time
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -576,7 +1172,11 @@ components:
         phone_number:
           type: string
           nullable: true
-          example: '+1234567890'
+          example: '+919876543210'
+        location:
+          type: string
+          nullable: true
+          example: Mumbai, India
         deleted_at:
           type: string
           format: date-time
@@ -587,8 +1187,8 @@ components:
         - BUYER
         - ARTIST
         - ADMIN
-      example: ARTIST
-      default: ARTIST
+      example: BUYER
+      default: BUYER
     TokenPair:
       type: object
       properties:
@@ -677,7 +1277,7 @@ components:
           example: Sunset Canvas
         slug:
           type: string
-          example: sunset-canvas-a1b2
+          example: sunset-canvas-a1b2c3d4
         description:
           type: string
           nullable: true
@@ -685,7 +1285,20 @@ components:
         price:
           type: integer
           format: int64
-          example: 25000
+          nullable: true
+          example: 250000
+        currency:
+          type: string
+          example: INR
+          default: INR
+        medium:
+          type: string
+          nullable: true
+          example: Oil on canvas
+        style:
+          type: string
+          nullable: true
+          example: Impressionism
         status:
           $ref: '#/components/schemas/Status'
         is_featured:
@@ -693,9 +1306,11 @@ components:
           example: false
         views:
           type: integer
+          format: int64
           example: 12
         favorite:
           type: integer
+          format: int64
           example: 3
         created_at:
           type: string
@@ -718,7 +1333,7 @@ components:
           example: a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
         image_url:
           type: string
-          example: http://localhost:8080/uploads/artists/7c9e.../sunset.jpg
+          example: http://localhost:8080/uploads/ARTIST/7c9e.../sunset.jpg
         file_id:
           type: string
           format: uuid
@@ -728,7 +1343,7 @@ components:
           example: true
         display_order:
           type: integer
-          example: 1
+          example: 0
         alt_text:
           type: string
           nullable: true
@@ -742,16 +1357,29 @@ components:
         title:
           type: string
           example: Sunset Canvas
-          default: Sunset Canvas
         description:
           type: string
           example: Original oil painting depicting a vivid mountain sunset.
-          default: Original oil painting depicting a vivid mountain sunset.
         price:
           type: integer
           format: int64
-          example: 25000
-          default: 25000
+          example: 250000
+        currency:
+          type: string
+          example: INR
+          default: INR
+        medium:
+          type: string
+          example: Oil on canvas
+        style:
+          type: string
+          example: Impressionism
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - PUBLISHED
+          default: DRAFT
         tags:
           type: array
           items:
@@ -759,16 +1387,12 @@ components:
             format: uuid
           example:
             - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-          default:
-            - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
         images:
           type: array
           items:
             type: string
             format: uuid
           example:
-            - e8a91234-5717-4562-b3fc-2c963f66afa6
-          default:
             - e8a91234-5717-4562-b3fc-2c963f66afa6
     ArtworkUpdateRequest:
       type: object
@@ -779,25 +1403,37 @@ components:
           example: Sunset Canvas — Revised
         description:
           type: string
-          example: Original oil painting depicting a vivid mountain sunset.
+          example: Updated description.
         price:
           type: integer
           format: int64
-          example: 27500
+          example: 275000
+        currency:
+          type: string
+          example: INR
+        medium:
+          type: string
+          example: Oil on linen
+        style:
+          type: string
+          example: Impressionism
         tags:
           type: array
           items:
             type: string
             format: uuid
-          example:
-            - 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
         images:
           type: array
           items:
             type: string
             format: uuid
-          example:
-            - e8a91234-5717-4562-b3fc-2c963f66afa6
+    ArtworkStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/Status'
     CreateArtworkResponse:
       type: object
       properties:
@@ -813,16 +1449,29 @@ components:
           type: string
         description:
           type: string
+          nullable: true
         price:
           type: integer
+          format: int64
+          nullable: true
+        currency:
+          type: string
+        medium:
+          type: string
+          nullable: true
+        style:
+          type: string
+          nullable: true
         status:
           $ref: '#/components/schemas/Status'
         is_featured:
           type: boolean
         views:
           type: integer
+          format: int64
         favorite:
           type: integer
+          format: int64
         created_at:
           type: string
           format: date-time
@@ -853,9 +1502,14 @@ components:
           type: string
           format: uuid
           example: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
-        Name:
+        name:
           type: string
           example: Oil Painting
+        slug:
+          type: string
+          example: oil-painting
+        category:
+          $ref: '#/components/schemas/TagCategory'
         created_at:
           type: string
           format: date-time
@@ -864,6 +1518,15 @@ components:
           type: string
           format: date-time
           example: '2026-09-04T12:00:00Z'
+    TagCategory:
+      type: string
+      enum:
+        - style
+        - medium
+        - theme
+        - other
+      example: medium
+      default: other
     TagCreateRequest:
       type: object
       required:
@@ -872,7 +1535,11 @@ components:
         name:
           type: string
           example: Oil Painting
-          default: Oil Painting
+        slug:
+          type: string
+          example: oil-painting
+        category:
+          $ref: '#/components/schemas/TagCategory'
     UploadedFile:
       type: object
       properties:
@@ -912,3 +1579,179 @@ components:
           type: string
           format: date-time
           example: '2026-09-04T12:00:00Z'
+    VerificationStatus:
+      type: string
+      enum:
+        - unverified
+        - pending
+        - approved
+        - rejected
+      example: pending
+    ArtistProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatus'
+        verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        verified_by:
+          type: string
+          format: uuid
+          nullable: true
+        rejection_reason:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        cover_image_url:
+          type: string
+          nullable: true
+        instagram_handle:
+          type: string
+          nullable: true
+        youtube_handle:
+          type: string
+          nullable: true
+        website_url:
+          type: string
+          nullable: true
+        portfolio_tags:
+          type: array
+          items:
+            type: string
+        total_sales:
+          type: integer
+        average_rating:
+          type: number
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ArtistApplyRequest:
+      type: object
+      properties:
+        bio:
+          type: string
+          example: Contemporary oil painter specializing in landscapes.
+        cover_image_url:
+          type: string
+          example: http://localhost:8080/uploads/BUYER/cover.jpg
+        instagram_handle:
+          type: string
+          example: kala.studio
+        youtube_handle:
+          type: string
+          example: '@kalastudio'
+        website_url:
+          type: string
+          example: https://kalastudio.in
+        portfolio_tags:
+          type: array
+          items:
+            type: string
+          example:
+            - oil
+            - landscape
+        sample_artwork_urls:
+          type: array
+          items:
+            type: string
+          example:
+            - http://localhost:8080/uploads/BUYER/sample1.jpg
+    ArtistProfileUpdateRequest:
+      type: object
+      properties:
+        bio:
+          type: string
+        cover_image_url:
+          type: string
+        instagram_handle:
+          type: string
+        youtube_handle:
+          type: string
+        website_url:
+          type: string
+        portfolio_tags:
+          type: array
+          items:
+            type: string
+    ArtistVerificationRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        artist_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - rejected
+        sample_artwork_urls:
+          type: array
+          items:
+            type: string
+        admin_notes:
+          type: string
+          nullable: true
+        reviewed_by:
+          type: string
+          format: uuid
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    CreateVerificationRequestBody:
+      type: object
+      required:
+        - sample_artwork_urls
+      properties:
+        sample_artwork_urls:
+          type: array
+          items:
+            type: string
+          example:
+            - https://example.com/sample1.jpg
+    AdminAction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        admin_id:
+          type: string
+          format: uuid
+        action_type:
+          type: string
+          example: artist_approved
+        entity_type:
+          type: string
+          example: artist
+        entity_id:
+          type: string
+          format: uuid
+        metadata:
+          type: object
+          nullable: true
+        created_at:
+          type: string
+          format: date-time

@@ -1,3 +1,13 @@
+TagCategory:
+  type: string
+  enum:
+    - style
+    - medium
+    - theme
+    - other
+  example: "medium"
+  default: "other"
+
 Tag:
   type: object
   properties:
@@ -5,9 +15,14 @@ Tag:
       type: string
       format: uuid
       example: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
-    Name:
+    name:
       type: string
       example: "Oil Painting"
+    slug:
+      type: string
+      example: "oil-painting"
+    category:
+      $ref: '#/TagCategory'
     created_at:
       type: string
       format: date-time
@@ -25,4 +40,8 @@ TagCreateRequest:
     name:
       type: string
       example: "Oil Painting"
-      default: "Oil Painting"
+    slug:
+      type: string
+      example: "oil-painting"
+    category:
+      $ref: '#/TagCategory'

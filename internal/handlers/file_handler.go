@@ -21,21 +21,18 @@ func NewFileHandler(files *services.FileService) *FileHandler {
 
 func (h *FileHandler) Upload() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		// Get authenticated user.
 		subject, ok := middleware.CurrentSubject(ctx)
 		if !ok {
 			response.Error(ctx, response.Unauthorized("authentication required"))
 			return
 		}
 
-		// Get uploaded file.
 		header, err := ctx.FormFile("file")
 		if err != nil {
-			response.Error(ctx, response.BadRequest("file is required"))
+			response.Error(ctx, response.BadRequest("multipart form field 'file' is required: "+err.Error()))
 			return
 		}
 
-		// Upload the file.
 		uploaded, err := h.files.Upload(
 			ctx.Request.Context(),
 			subject.Role,
@@ -43,15 +40,10 @@ func (h *FileHandler) Upload() gin.HandlerFunc {
 			header,
 		)
 		if err != nil {
-			response.Error(ctx, response.BadRequest(err.Error()))
+			response.Error(ctx, err)
 			return
 		}
 
-		response.JSON(
-			ctx,
-			http.StatusCreated,
-			"file uploaded",
-			uploaded,
-		)
+		response.JSON(ctx, http.StatusCreated, "file uploaded", uploaded)
 	}
 }

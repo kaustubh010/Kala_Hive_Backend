@@ -24,7 +24,7 @@ Artwork:
       example: "Sunset Canvas"
     slug:
       type: string
-      example: "sunset-canvas-a1b2"
+      example: "sunset-canvas-a1b2c3d4"
     description:
       type: string
       nullable: true
@@ -32,7 +32,20 @@ Artwork:
     price:
       type: integer
       format: int64
-      example: 25000
+      nullable: true
+      example: 250000
+    currency:
+      type: string
+      example: "INR"
+      default: "INR"
+    medium:
+      type: string
+      nullable: true
+      example: "Oil on canvas"
+    style:
+      type: string
+      nullable: true
+      example: "Impressionism"
     status:
       $ref: '#/Status'
     is_featured:
@@ -40,9 +53,11 @@ Artwork:
       example: false
     views:
       type: integer
+      format: int64
       example: 12
     favorite:
       type: integer
+      format: int64
       example: 3
     created_at:
       type: string
@@ -66,7 +81,7 @@ ArtworkImage:
       example: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
     image_url:
       type: string
-      example: "http://localhost:8080/uploads/artists/7c9e.../sunset.jpg"
+      example: "http://localhost:8080/uploads/ARTIST/7c9e.../sunset.jpg"
     file_id:
       type: string
       format: uuid
@@ -76,7 +91,7 @@ ArtworkImage:
       example: true
     display_order:
       type: integer
-      example: 1
+      example: 0
     alt_text:
       type: string
       nullable: true
@@ -91,30 +106,39 @@ ArtworkCreateRequest:
     title:
       type: string
       example: "Sunset Canvas"
-      default: "Sunset Canvas"
     description:
       type: string
       example: "Original oil painting depicting a vivid mountain sunset."
-      default: "Original oil painting depicting a vivid mountain sunset."
     price:
       type: integer
       format: int64
-      example: 25000
-      default: 25000
+      example: 250000
+    currency:
+      type: string
+      example: "INR"
+      default: "INR"
+    medium:
+      type: string
+      example: "Oil on canvas"
+    style:
+      type: string
+      example: "Impressionism"
+    status:
+      type: string
+      enum: [DRAFT, PUBLISHED]
+      default: DRAFT
     tags:
       type: array
       items:
         type: string
         format: uuid
       example: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
-      default: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
     images:
       type: array
       items:
         type: string
         format: uuid
       example: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
-      default: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
 
 ArtworkUpdateRequest:
   type: object
@@ -125,23 +149,38 @@ ArtworkUpdateRequest:
       example: "Sunset Canvas — Revised"
     description:
       type: string
-      example: "Original oil painting depicting a vivid mountain sunset."
+      example: "Updated description."
     price:
       type: integer
       format: int64
-      example: 27500
+      example: 275000
+    currency:
+      type: string
+      example: "INR"
+    medium:
+      type: string
+      example: "Oil on linen"
+    style:
+      type: string
+      example: "Impressionism"
     tags:
       type: array
       items:
         type: string
         format: uuid
-      example: ["9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"]
     images:
       type: array
       items:
         type: string
         format: uuid
-      example: ["e8a91234-5717-4562-b3fc-2c963f66afa6"]
+
+ArtworkStatusRequest:
+  type: object
+  required:
+    - status
+  properties:
+    status:
+      $ref: '#/Status'
 
 CreateArtworkResponse:
   type: object
@@ -158,16 +197,29 @@ CreateArtworkResponse:
       type: string
     description:
       type: string
+      nullable: true
     price:
       type: integer
+      format: int64
+      nullable: true
+    currency:
+      type: string
+    medium:
+      type: string
+      nullable: true
+    style:
+      type: string
+      nullable: true
     status:
       $ref: '#/Status'
     is_featured:
       type: boolean
     views:
       type: integer
+      format: int64
     favorite:
       type: integer
+      format: int64
     created_at:
       type: string
       format: date-time

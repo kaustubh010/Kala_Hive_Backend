@@ -13,6 +13,10 @@ import (
 
 var nonAlphaNumeric = regexp.MustCompile(`[^a-z0-9]+`)
 
+func Slugify(value string) string {
+	return slugify(value)
+}
+
 func slugify(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 

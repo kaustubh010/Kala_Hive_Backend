@@ -3,11 +3,11 @@ info:
   title: Kala Hive Backend API
   description: |
     API Documentation for Kala Hive Backend Service.
-    
+
     ### Features & Instructions:
     - **Authentication**: JWT Bearer authentication is supported.
     - **Automatic Bearer Prefix**: When clicking **Authorize**, enter ONLY your raw JWT token in the Value box. The `Bearer ` prefix is added automatically!
-    - **Instant Execution**: All endpoints have **Try It Out** enabled by default with pre-filled sample values so you can click **Execute** immediately!
+    - **Onboarding Flow**: All new users register as `BUYER` and apply to become artists via `POST /artist/apply`.
   version: 1.0.0
 
 servers:
@@ -18,13 +18,15 @@ tags:
   - name: Health
     description: System status and health checks
   - name: Auth
-    description: User registration, password login, and Google OAuth2
+    description: Registration, login, token lifecycle, profile, and Google OAuth2
+  - name: Files
+    description: General authenticated file upload (BUYER, ARTIST, ADMIN)
   - name: Artist
-    description: Artwork management, image uploads, and tag management
+    description: Artist onboarding, profile, verification, dashboard, artworks, and tags
   - name: Buyer
-    description: Buyer endpoints (In development)
+    description: Buyer endpoints (Planned — Phase 3)
   - name: Admin
-    description: Administration and moderation endpoints (In development)
+    description: User management, artist verification review, artwork moderation, and audit logs
 
 paths:
   /:
@@ -39,14 +41,56 @@ paths:
     $ref: './paths/auth.yaml#/register'
   /auth/login:
     $ref: './paths/auth.yaml#/login'
+  /auth/refresh:
+    $ref: './paths/auth.yaml#/refresh'
+  /auth/logout:
+    $ref: './paths/auth.yaml#/logout'
+  /auth/logout-all:
+    $ref: './paths/auth.yaml#/logout_all'
+  /auth/me:
+    $ref: './paths/auth.yaml#/me'
+  /auth/password/change:
+    $ref: './paths/auth.yaml#/password_change'
+  /auth/email/verify:
+    $ref: './paths/auth.yaml#/email_verify'
+  /files/upload:
+    $ref: './paths/files.yaml#/upload'
+  /artist/apply:
+    $ref: './paths/artist.yaml#/apply'
+  /artist/profile:
+    $ref: './paths/artist.yaml#/profile'
+  /artist/verification-requests:
+    $ref: './paths/artist.yaml#/verification_requests'
+  /artist/verification-requests/{id}:
+    $ref: './paths/artist.yaml#/verification_request_by_id'
+  /artist/dashboard:
+    $ref: './paths/artist.yaml#/dashboard'
   /artist/artworks:
     $ref: './paths/artist.yaml#/artworks'
   /artist/artworks/{id}:
     $ref: './paths/artist.yaml#/artwork_by_id'
-  /artist/upload:
-    $ref: './paths/artist.yaml#/upload'
+  /artist/artworks/{id}/status:
+    $ref: './paths/artist.yaml#/artwork_status'
   /artist/tags:
     $ref: './paths/artist.yaml#/tags'
+  /admin/users:
+    $ref: './paths/admin.yaml#/users'
+  /admin/users/{id}:
+    $ref: './paths/admin.yaml#/user_by_id'
+  /admin/users/{id}/status:
+    $ref: './paths/admin.yaml#/user_status'
+  /admin/verification-requests:
+    $ref: './paths/admin.yaml#/verification_requests'
+  /admin/verification-requests/{id}:
+    $ref: './paths/admin.yaml#/verification_request_by_id'
+  /admin/verification-requests/{id}/review:
+    $ref: './paths/admin.yaml#/verification_review'
+  /admin/artworks:
+    $ref: './paths/admin.yaml#/artworks'
+  /admin/artworks/{id}/status:
+    $ref: './paths/admin.yaml#/artwork_status'
+  /admin/audit-logs:
+    $ref: './paths/admin.yaml#/audit_logs'
 
 components:
   securitySchemes:
@@ -92,13 +136,31 @@ components:
       $ref: './models/artwork.yaml#/ArtworkCreateRequest'
     ArtworkUpdateRequest:
       $ref: './models/artwork.yaml#/ArtworkUpdateRequest'
+    ArtworkStatusRequest:
+      $ref: './models/artwork.yaml#/ArtworkStatusRequest'
     CreateArtworkResponse:
       $ref: './models/artwork.yaml#/CreateArtworkResponse'
     Status:
       $ref: './models/artwork.yaml#/Status'
     Tag:
       $ref: './models/tag.yaml#/Tag'
+    TagCategory:
+      $ref: './models/tag.yaml#/TagCategory'
     TagCreateRequest:
       $ref: './models/tag.yaml#/TagCreateRequest'
     UploadedFile:
       $ref: './models/file.yaml#/UploadedFile'
+    VerificationStatus:
+      $ref: './models/artist.yaml#/VerificationStatus'
+    ArtistProfile:
+      $ref: './models/artist.yaml#/ArtistProfile'
+    ArtistApplyRequest:
+      $ref: './models/artist.yaml#/ArtistApplyRequest'
+    ArtistProfileUpdateRequest:
+      $ref: './models/artist.yaml#/ArtistProfileUpdateRequest'
+    ArtistVerificationRequest:
+      $ref: './models/artist.yaml#/ArtistVerificationRequest'
+    CreateVerificationRequestBody:
+      $ref: './models/artist.yaml#/CreateVerificationRequestBody'
+    AdminAction:
+      $ref: './models/artist.yaml#/AdminAction'
